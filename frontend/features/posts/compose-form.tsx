@@ -1,0 +1,417 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
+import { Send, Pencil, Sparkles, ImagePlus, X } from "lucide-react";
+
+import { Select } from "@/components/ui/Select";
+import { FormSummary } from "@/components/ui/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+import { api, ApiError } from "@/lib/api/client";
+import type { Post, ReferenceData } from "@/types/api";
+
+type Props = {
+  reference: ReferenceData;
+  onPostCreated: (post: Post) => void;
+};
+
+type FormErrors = {
+  title?: string;
+  body?: string;
+  submit?: string;
+};
+
+const TITLE_MAX = 200;
+
+export function ComposeForm({ reference, onPostCreated }: Props) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [subject, setSubject] = useState<string | null>(null);
+  const [level, setLevel] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+
+  const errors = useFieldErrors<FormErrors>();
+
+  // Auto-grow textarea by syncing height to scrollHeight on each change.
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const autoGrow = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(el.scrollHeight, 160)}px`;
+  }, []);
+  useEffect(() => {
+    if (expanded) autoGrow();
+  }, [expanded, body, autoGrow]);
+
+  const reset = () => {
+    setTitle("");
+    setBody("");
+    setSubject(null);
+    setLevel(null);
+    setExpanded(false);
+    errors.clearAll();
+  };
+
+  const onTitleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setTitle(e.target.value);
+    if (errors.errors.title) errors.clear("title");
+  };
+
+  const onBodyChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    setBody(e.target.value);
+    if (errors.errors.body) errors.clear("body");
+  };
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    errors.clearAll();
+
+    const next: FormErrors = {};
+    if (title.trim().length < 3) {
+      next.title = "Le titre doit faire au moins 3 caractères.";
+    }
+    if (body.trim().length < 1) {
+      next.body = "Le contenu ne peut pas être vide.";
+    }
+    if (next.title || next.body) {
+      errors.setErrors(next);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const post = await api<Post>("/posts", {
+        method: "POST",
+        auth: true,
+        body: {
+          title: title.trim(),
+          body: body.trim(),
+          subject: subject || null,
+          level: level || null,
+        },
+      });
+      onPostCreated(post);
+      reset();
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Une erreur est survenue. Réessaie.";
+      errors.setError("submit", message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const subjectOptions = reference.subjects.map((s) => ({
+    value: s.id,
+    label: s.label,
+  }));
+  const levelOptions = reference.levels.map((l) => ({
+    value: l.id,
+    label: l.label,
+  }));
+
+  const titleCount = title.length;
+  const titleOverWarn = titleCount > TITLE_MAX * 0.9;
+
+  return (
+    <>
+      <form onSubmit={onSubmit} className="card p-5 md:p-6">
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden
+            className="hidden sm:inline-flex h-10 w-10 shrink-0 rounded-xl items-center justify-center border border-primary/30 bg-primary/10 text-primary"
+          >
+            <Pencil className="w-4 h-4" />
+          </span>
+          <div className="flex-1 min-w-0">
+            <input
+              type="text"
+              value={title}
+              onFocus={() => setExpanded(true)}
+              onChange={onTitleChange}
+              maxLength={TITLE_MAX}
+              placeholder="Partage une fiche, une astuce, une question…"
+              aria-invalid={errors.errors.title ? true : undefined}
+              aria-describedby={errors.errors.title ? "compose-title-error" : undefined}
+              className="w-full bg-transparent text-white text-base md:text-lg font-semibold placeholder:text-text-muted/80 focus:outline-none pt-2"
+            />
+            {expanded && (
+              <div
+                className={`mt-1 text-caption text-right ${
+                  titleOverWarn ? "text-[var(--danger)]" : "text-text-muted"
+                }`}
+                aria-live="polite"
+              >
+                {titleCount}/{TITLE_MAX}
+              </div>
+            )}
+            {errors.errors.title && (
+              <p
+                id="compose-title-error"
+                className="field-error"
+                role="alert"
+                aria-live="polite"
+              >
+                {errors.errors.title}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              key="expanded"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="overflow-hidden"
+            >
+              <div className="mt-4 space-y-4">
+                <div>
+                  <textarea
+                    ref={textareaRef}
+                    value={body}
+                    onChange={onBodyChange}
+                    onInput={autoGrow}
+                    maxLength={20000}
+                    placeholder="Détaille ta ressource — contexte, objectifs, ce qui a marché dans ta classe…"
+                    aria-invalid={errors.errors.body ? true : undefined}
+                    aria-describedby={
+                      errors.errors.body ? "compose-body-error" : undefined
+                    }
+                    className="textarea resize-none overflow-hidden"
+                    style={{ minHeight: 160 }}
+                  />
+                  {errors.errors.body && (
+                    <p
+                      id="compose-body-error"
+                      className="field-error"
+                      role="alert"
+                      aria-live="polite"
+                    >
+                      {errors.errors.body}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Select
+                    value={subject}
+                    onChange={(v) => setSubject(v)}
+                    options={subjectOptions}
+                    placeholder="Matière (facultatif)"
+                    clearable
+                  />
+                  <Select
+                    value={level}
+                    onChange={(v) => setLevel(v)}
+                    options={levelOptions}
+                    placeholder="Niveau (facultatif)"
+                    clearable
+                  />
+                </div>
+
+                {errors.hasErrors && errors.summary.length > 0 && (
+                  <FormSummary errors={errors.summary} />
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAiOpen(true)}
+                      className="btn-outline text-sm py-2 px-4"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>Créer avec l'IA — bientôt</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      title="Bientôt — l'envoi d'images arrive"
+                      className="btn-outline text-sm py-2 px-4 opacity-60 cursor-not-allowed"
+                    >
+                      <ImagePlus className="w-4 h-4" />
+                      <span>Image (bientôt)</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={reset}
+                      className="btn-outline text-sm py-2 px-4"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="btn-primary text-sm py-2.5 px-5"
+                    >
+                      <Send className="w-4 h-4" />
+                      {submitting ? "Publication…" : "Publier"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </form>
+
+      <AiTeaseModal open={aiOpen} onClose={() => setAiOpen(false)} />
+    </>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <AiTeaseModal> — placeholder modal for the future composer-AI flow.
+ * Mirrors the "demand a demo" pattern used on the landing: a friendly
+ * description + a no-backend email collector that resolves to a thank-you
+ * state client-side. No data leaves the page.
+ * ────────────────────────────────────────────────────────────────────────── */
+function AiTeaseModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+
+  const submitEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.includes("@")) return;
+    setSent(true);
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={onClose}
+            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm"
+            aria-hidden="true"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ai-tease-title"
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[81] mx-auto max-w-lg card p-6 md:p-7"
+          >
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer"
+              className="absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="inline-flex items-center gap-2 mb-3 text-primary">
+              <Sparkles className="w-5 h-5" />
+              <span className="text-caption font-semibold uppercase tracking-wide">
+                Bientôt
+              </span>
+            </div>
+
+            <h3 id="ai-tease-title" className="text-h2 text-white mb-3">
+              Créer une ressource avec l'IA
+            </h3>
+
+            <p className="text-body text-text mb-4">
+              Bientôt, tu pourras générer une fiche, un quiz ou des exercices
+              en quelques clics, à partir des manuels tunisiens officiels.
+            </p>
+
+            <ol className="space-y-2 mb-5 text-body text-text">
+              <li className="flex gap-3">
+                <span className="inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-caption font-bold">
+                  1
+                </span>
+                <span>Choisis ta matière, ton niveau, le module et le chapitre.</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-caption font-bold">
+                  2
+                </span>
+                <span>Sélectionne un format — fiche, quiz ou exercices.</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-caption font-bold">
+                  3
+                </span>
+                <span>
+                  Enregistre comme brouillon ou publie tout de suite — chaque
+                  génération consomme un crédit.
+                </span>
+              </li>
+            </ol>
+
+            {sent ? (
+              <div
+                role="status"
+                className="rounded-xl border border-primary/40 bg-primary/10 text-primary text-body px-4 py-3"
+              >
+                Merci ! On te prévient dès que c'est prêt.
+              </div>
+            ) : (
+              <form onSubmit={submitEmail} className="space-y-2">
+                <label
+                  htmlFor="ai-tease-email"
+                  className="block text-caption text-white/70"
+                >
+                  Tiens-moi au courant
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="ai-tease-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="ton.email@example.com"
+                    className="input flex-1"
+                    required
+                  />
+                  <button type="submit" className="btn-primary text-sm">
+                    Envoyer
+                  </button>
+                </div>
+              </form>
+            )}
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}

@@ -1,0 +1,64 @@
+# Feature — App Shell
+
+## Purpose
+Authenticated app chrome: 3-column desktop layout (sidebar · main · right-rail) and mobile top-bar + bottom-tab-bar layout. Houses every page in `app/app/(shell)/`.
+
+## Public surface
+- `<AppShell profile={Profile}>{children}</AppShell>` — wraps every page inside `app/app/(shell)/`. Consumed only by `app/app/(shell)/layout.tsx`.
+- `<Sidebar />` — desktop left column (≥1024 px). Logo, primary nav, AI placeholder, **Inviter un collègue** (opens the shared `<InviteColleagueButton>` modal — wave-3 growth lever), Aide, user menu.
+- `<TopBar />` — mobile-only sticky header (<1024 px). Logo + disabled notifications bell. No hamburger.
+- `<BottomTabBar />` — mobile-only fixed tab bar (<1024 px). 4 slots: Fil · Enseignants · Notifs · Profil.
+- `<UserMenu />` — sidebar-foot user pill with a click-to-open dropdown containing "Se déconnecter".
+
+## Layout contract
+
+### Desktop (≥ 1024 px)
+```
+┌───────────┬─────────────────────────────┬──────────────┐
+│ Sidebar   │ Center (max 720 px)         │ Right-rail   │
+│ 260 px    │ — page {children}           │ 320 px slot  │
+│ sticky    │                             │ (RESERVED)   │
+└───────────┴─────────────────────────────┴──────────────┘
+```
+
+### Mobile (< 1024 px)
+```
+┌──────────────────────────────────┐
+│ TopBar (sticky, 56 px)           │
+├──────────────────────────────────┤
+│ Center — {children}              │
+│ (pt-14 pb-20 px-4)               │
+├──────────────────────────────────┤
+│ BottomTabBar (fixed, 64 px)      │
+└──────────────────────────────────┘
+```
+
+## Right-rail slot mechanism
+The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-label="Volet contextuel">` inside the shell. Wave 2 leaf agents will populate it per-page. Recommended path when wiring it up: lift the rail content via a small React Context (e.g., `RailSlotProvider` / `useSetRail()`) — simpler than parallel routes and keeps the layout untouched. **Do NOT ship rail content from this folder.**
+
+## Navigation contract
+- Primary nav (sidebar + bottom tab bar) is the SAME 4 items: **Fil** · **Enseignants** · **Notifs** · **Profil**.
+- **Fil** and **Profil** are live. **Enseignants** and **Notifs** are Phase 1.5 stubs — rendered as disabled buttons with a "bientôt" pill (sidebar) or muted color (tab bar).
+- AI placeholder: a disabled **Smart Prep** item in the sidebar only (per FINDINGS §9 / owner direction). Tooltip explains "Bientôt disponible".
+- Aide → `/app/help` (placeholder page). Sidebar only.
+
+## Active state
+- Desktop sidebar: filled `bg-surface-2` + 2 px teal left-border accent + teal icon.
+- Mobile tab bar: teal icon + teal label + slightly thicker stroke (2.2 vs 1.8).
+
+## Dependencies
+- `@/features/auth/signin` for `signOut()`.
+- `@/lib/utils/avatar` for `initials()` + `avatarGradient()`.
+- `@/components/ui/InviteColleagueModal` — `<InviteColleagueButton>` reused as the sidebar "Inviter un collègue" trigger.
+- `lucide-react` icons: `Newspaper`, `Users`, `Bell`, `User`, `Sparkles`, `HelpCircle`, `UserPlus`, `LogOut`, `ChevronDown`.
+- Typography classes from `globals.css`: `.text-h1` for page titles inside `{children}`.
+
+## Conventions / gotchas
+- The shell is consumed **only** by `app/app/(shell)/layout.tsx`. Don't import `AppShell` from page files.
+- Mobile breakpoint is **`lg` (1024 px)**, not `md` (768 px). Tablets land on the mobile layout — intentional given 80 % phone traffic + the cleanliness of the simpler tab-bar UX on smaller viewports.
+- The mobile main pane has `pt-14` (TopBar height) and `pb-20` (BottomTabBar height) — adjust both if either bar height changes.
+- "Se déconnecter" is **inside** the user-menu dropdown, not a standalone button (FINDINGS §4: don't show destructive actions always-visible).
+- Logo uses `priority` and is rendered at full opacity. Previous opacity dimming made it look broken (FINDINGS §4).
+- No hamburger on mobile — primary nav lives in the bottom tab bar. Don't re-add it.
+- No FAB. Composer entry lives inside the feed page (FINDINGS §7 owner decision: 4-slot bar, no center FAB).
+- Existing page bodies under `(shell)/` are NOT touched by the shell — they render unchanged inside `{children}`.

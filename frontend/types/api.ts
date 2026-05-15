@@ -1,0 +1,63 @@
+// Shared API types. Mirror the Pydantic schemas in backend/app/modules/.
+// Keep these manually in sync until we generate them from OpenAPI.
+
+export type ReferenceLevel = { id: string; label: string; stage: string };
+export type ReferenceSubject = { id: string; label: string; stages: string[] };
+export type ReferenceRegion = { id: string; label: string };
+
+export type ReferenceData = {
+  version: string;
+  levels: ReferenceLevel[];
+  subjects: ReferenceSubject[];
+  regions: ReferenceRegion[];
+};
+
+export type AuthorMini = {
+  id: string;
+  full_name: string;
+  school: string | null;
+  avatar_url: string | null;
+};
+
+export type Profile = {
+  id: string;
+  full_name: string;
+  school: string | null;
+  region: string | null;
+  subjects: string[];
+  levels: string[];
+  bio: string | null;
+  avatar_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Post = {
+  id: string;
+  title: string;
+  body: string;
+  subject: string | null;
+  level: string | null;
+  author: AuthorMini;
+  likes_count: number;
+  comments_count: number;
+  liked_by_me: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Comment = {
+  id: string;
+  post_id: string;
+  author: AuthorMini;
+  body: string;
+  created_at: string;
+};
+
+export type Page<T> = {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+};

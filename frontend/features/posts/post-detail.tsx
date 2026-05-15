@@ -1,0 +1,563 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Bookmark,
+  GraduationCap,
+  Heart,
+  MessageSquare,
+  X,
+} from "lucide-react";
+
+import { GoogleButton } from "@/features/auth/google-button";
+import { api } from "@/lib/api/client";
+import { avatarGradient, initials } from "@/lib/utils/avatar";
+import type { Comment, Page, Post, Profile, ReferenceData } from "@/types/api";
+
+import { CommentsThread } from "@/features/comments/comments-thread";
+import { ShareButton } from "@/features/posts/share-button";
+
+type Props = {
+  initialPost: Post;
+  initialComments: Page<Comment>;
+  reference: ReferenceData;
+  /** `null` means the viewer is anonymous — public-page mode. */
+  viewer: Profile | null;
+};
+
+const OVERLAY_DISMISSED_KEY = "pedagogia.signup-overlay.dismissed";
+
+export function PostDetail({ initialPost, initialComments, reference, viewer }: Props) {
+  const [post, setPost] = useState<Post>(initialPost);
+  const [busy, setBusy] = useState(false);
+  const isAnon = viewer === null;
+
+  const subjectLabel = useMemo(() => {
+    if (!post.subject) return null;
+    return reference.subjects.find((s) => s.id === post.subject)?.label ?? null;
+  }, [post.subject, reference.subjects]);
+
+  const levelLabel = useMemo(() => {
+    if (!post.level) return null;
+    return reference.levels.find((l) => l.id === post.level)?.label ?? null;
+  }, [post.level, reference.levels]);
+
+  /* Sign-up overlay -----------------------------------------------------------
+   * Anonymous viewers see a sticky bottom panel after they've scrolled ~30%
+   * past the post (IntersectionObserver on a sentinel). Dismissal persists
+   * for the tab session so a reader doesn't get nagged on every reload.
+   */
+  const [overlayVisible, setOverlayVisible] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const dismissedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAnon) return;
+    if (typeof window === "undefined") return;
+    dismissedRef.current =
+      window.sessionStorage.getItem(OVERLAY_DISMISSED_KEY) === "1";
+  }, [isAnon]);
+
+  useEffect(() => {
+    if (!isAnon) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.some((e) => e.isIntersecting);
+        if (seen && !dismissedRef.current) {
+          setOverlayVisible(true);
+        }
+      },
+      { rootMargin: "0px 0px -20% 0px", threshold: 0 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [isAnon]);
+
+  const dismissOverlay = useCallback(() => {
+    setOverlayVisible(false);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(OVERLAY_DISMISSED_KEY, "1");
+      dismissedRef.current = true;
+    }
+  }, []);
+
+  /* Anon interaction trap — any like/comment/bookmark/share click on the
+   * actions row forces the overlay open instead of acting. */
+  const promptSignUp = useCallback(
+    (e?: React.MouseEvent) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      dismissedRef.current = false;
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(OVERLAY_DISMISSED_KEY);
+      }
+      setOverlayVisible(true);
+    },
+    [],
+  );
+
+  const toggleLike = async (e: React.MouseEvent) => {
+    if (isAnon) {
+      promptSignUp(e);
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    const optimistic: Post = {
+      ...post,
+      liked_by_me: !post.liked_by_me,
+      likes_count: post.likes_count + (post.liked_by_me ? -1 : 1),
+    };
+    setPost(optimistic);
+    try {
+      const res = await api<{ liked: boolean; likes_count: number }>(
+        `/posts/${post.id}/like`,
+        { method: "POST", auth: true },
+      );
+      setPost((p) => ({ ...p, liked_by_me: res.liked, likes_count: res.likes_count }));
+    } catch {
+      setPost(initialPost);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onCommentsCountChange = (count: number) => {
+    setPost((p) => ({ ...p, comments_count: count }));
+  };
+
+  return (
+    <div className="min-h-screen bg-bg">
+      <SlimTopBar viewer={viewer} />
+
+      <div className="glow-bg">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 lg:px-8 pt-6 md:pt-10 pb-32">
+          {!isAnon && (
+            <Link
+              href="/app"
+              className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-white mb-6 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Retour au fil
+            </Link>
+          )}
+
+          <motion.article
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="card p-6 md:p-8 mb-6"
+          >
+            {/* Author identity cluster */}
+            <header className="flex items-center gap-3 mb-5">
+              <Link
+                href={`/app/profile/${post.author.id}`}
+                className="flex items-center gap-3 min-w-0 group/author"
+                onClick={isAnon ? promptSignUp : undefined}
+              >
+                <span
+                  aria-hidden
+                  className="avatar h-12 w-12 shrink-0 text-base"
+                  style={{ background: avatarGradient(post.author.id) }}
+                >
+                  {initials(post.author.full_name)}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-body font-semibold text-white truncate group-hover/author:text-primary transition-colors">
+                    {post.author.full_name}
+                  </div>
+                  <div className="text-caption text-text-muted truncate">
+                    {post.author.school
+                      ? `${post.author.school} · ${timeAgo(post.created_at)}`
+                      : timeAgo(post.created_at)}
+                  </div>
+                </div>
+              </Link>
+            </header>
+
+            {/* Metadata chips — above the title so a scanner sees scope first */}
+            {(subjectLabel || levelLabel) && (
+              <div className="flex flex-wrap gap-2 mb-4">
+                {subjectLabel && (
+                  <span className="chip chip-display">
+                    <BookOpen className="w-3 h-3" aria-hidden="true" />
+                    {subjectLabel}
+                  </span>
+                )}
+                {levelLabel && (
+                  <span className="chip chip-display">
+                    <GraduationCap className="w-3 h-3" aria-hidden="true" />
+                    {levelLabel}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <h1 className="text-h1 text-white mb-4">{post.title}</h1>
+
+            <div className="text-body-lg text-text whitespace-pre-wrap">
+              {post.body}
+            </div>
+
+            {/* Actions row */}
+            <div className="flex items-center gap-1 pt-5 mt-6 border-t border-white/5">
+              <button
+                type="button"
+                onClick={toggleLike}
+                disabled={busy}
+                aria-pressed={post.liked_by_me}
+                aria-label={post.liked_by_me ? "Je n'aime plus" : "J'aime"}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-all min-h-[44px] sm:min-h-0 ${
+                  post.liked_by_me
+                    ? "text-primary bg-primary/10"
+                    : "text-text-muted hover:text-white hover:bg-white/5"
+                } disabled:opacity-60`}
+              >
+                <Heart
+                  className={`w-4 h-4 transition-transform ${post.liked_by_me ? "scale-110" : ""}`}
+                  fill={post.liked_by_me ? "currentColor" : "none"}
+                />
+                <span>
+                  J'aime{post.likes_count > 0 ? ` · ${post.likes_count}` : ""}
+                </span>
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-text-muted min-h-[44px] sm:min-h-0">
+                <MessageSquare className="w-4 h-4" />
+                <span>
+                  Commenter
+                  {post.comments_count > 0 ? ` · ${post.comments_count}` : ""}
+                </span>
+              </span>
+              {isAnon ? (
+                <button
+                  type="button"
+                  onClick={promptSignUp}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-text-muted hover:text-white hover:bg-white/5 transition-colors min-h-[44px] sm:min-h-0"
+                >
+                  <span aria-hidden>↗</span>
+                  <span>Partager</span>
+                </button>
+              ) : (
+                <ShareButton postId={post.id} postTitle={post.title} />
+              )}
+              <button
+                type="button"
+                disabled
+                title="Bientôt — l'enregistrement de ressources arrive"
+                aria-label="Enregistrer (bientôt)"
+                className="ml-auto inline-flex items-center justify-center w-10 h-10 rounded-lg text-text-muted/60 cursor-not-allowed"
+              >
+                <Bookmark className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.article>
+
+          {/* Sentinel — used by the IntersectionObserver to trigger the
+              sign-up overlay once anon visitors scroll past the post body. */}
+          <div ref={sentinelRef} aria-hidden="true" className="h-1" />
+
+          <motion.div
+            id="comments"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.05 }}
+          >
+            {isAnon ? (
+              <AnonCommentsView
+                comments={initialComments}
+                onPromptSignUp={promptSignUp}
+              />
+            ) : (
+              <CommentsThread
+                postId={post.id}
+                initial={initialComments}
+                viewer={viewer}
+                onCountChange={onCommentsCountChange}
+              />
+            )}
+          </motion.div>
+        </div>
+      </div>
+
+      {isAnon && overlayVisible && (
+        <SignUpOverlay onDismiss={dismissOverlay} postId={post.id} />
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <SlimTopBar> — minimal header rendered above the post for the standalone
+ * (out-of-shell) public detail page.
+ * Logged-in: avatar pill + "Retour au fil".
+ * Anonymous: "Se connecter" Google CTA.
+ * ────────────────────────────────────────────────────────────────────────── */
+function SlimTopBar({ viewer }: { viewer: Profile | null }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-white/5 bg-bg/85 backdrop-blur supports-[backdrop-filter]:bg-bg/60">
+      <div className="max-w-5xl mx-auto px-4 md:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+        <Link href="/" className="flex items-center gap-2 shrink-0">
+          <Image
+            src="/logo.png"
+            alt="Pedagog'IA"
+            width={32}
+            height={32}
+            className="logo-blend"
+          />
+          <span className="hidden sm:inline text-h3 text-white">Pedagog'IA</span>
+        </Link>
+
+        {viewer ? (
+          <div className="flex items-center gap-3">
+            <Link
+              href="/app"
+              className="text-caption text-text-muted hover:text-white transition-colors"
+            >
+              Retour au fil
+            </Link>
+            <Link
+              href="/app/profile"
+              className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 border border-white/10 hover:border-white/25 transition-colors"
+              aria-label="Mon profil"
+            >
+              <span
+                aria-hidden
+                className="avatar w-7 h-7 text-xs"
+                style={{ background: avatarGradient(viewer.id) }}
+              >
+                {initials(viewer.full_name)}
+              </span>
+              <span className="hidden sm:inline text-caption text-white truncate max-w-[140px]">
+                {viewer.full_name}
+              </span>
+            </Link>
+          </div>
+        ) : (
+          <GoogleButton
+            label="Se connecter"
+            variant="pill"
+            size="md"
+            withIcon={false}
+            next="/app"
+          />
+        )}
+      </div>
+    </header>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <AnonCommentsView> — read-only comments rendering for anon viewers.
+ * Mirrors the visual rhythm of <CommentsThread> but swaps the composer for a
+ * sign-in prompt. No mutations, no delete buttons.
+ * ────────────────────────────────────────────────────────────────────────── */
+function AnonCommentsView({
+  comments,
+  onPromptSignUp,
+}: {
+  comments: Page<Comment>;
+  onPromptSignUp: (e?: React.MouseEvent) => void;
+}) {
+  const items = comments.items;
+
+  return (
+    <section className="card p-5 md:p-6">
+      <h2 className="text-h2 text-white mb-4 flex items-center gap-2">
+        <MessageSquare className="w-5 h-5 text-primary" strokeWidth={1.8} />
+        Discussion
+        <span className="text-text-muted text-caption font-medium">
+          ({items.length})
+        </span>
+      </h2>
+
+      <button
+        type="button"
+        onClick={onPromptSignUp}
+        className="w-full text-left rounded-xl border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/25 transition-colors px-4 py-3 mb-5 text-text-muted text-body"
+      >
+        Connecte-toi pour commenter.
+      </button>
+
+      {items.length === 0 ? (
+        <p className="text-text-muted text-body py-6 text-center">
+          Aucune réponse pour le moment.
+        </p>
+      ) : (
+        <ul className="space-y-4">
+          {items.map((c) => (
+            <li key={c.id} className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className="avatar h-9 w-9 shrink-0 text-xs"
+                style={{ background: avatarGradient(c.author.id) }}
+              >
+                {initials(c.author.full_name)}
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-body font-semibold text-white truncate">
+                    {c.author.full_name}
+                  </span>
+                  <span className="text-caption text-text-muted">
+                    {timeAgo(c.created_at)}
+                  </span>
+                </div>
+                <p className="text-text leading-relaxed whitespace-pre-wrap mt-0.5 text-body">
+                  {c.body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <SignUpOverlay> — Facebook-style sticky bottom panel for anon visitors.
+ * Triggered by the page's IntersectionObserver once they've scrolled past the
+ * sentinel, OR forced open when they try to interact (like/comment/share).
+ * "Continuer la lecture" dismisses for the tab session.
+ * ────────────────────────────────────────────────────────────────────────── */
+function SignUpOverlay({
+  onDismiss,
+  postId: _postId,
+}: {
+  onDismiss: () => void;
+  postId: string;
+}) {
+  // postId currently unused — reserved for analytics ("which post drove sign-up").
+  void _postId;
+  return (
+    <motion.div
+      initial={{ y: "100%", opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: "100%", opacity: 0 }}
+      transition={{ type: "tween", duration: 0.28, ease: "easeOut" }}
+      role="region"
+      aria-label="Rejoindre Pedagog'IA"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80"
+    >
+      <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 md:py-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-5">
+        <div className="flex-1 min-w-0">
+          <div className="text-body font-semibold text-white">
+            Rejoins Pedagog'IA pour réagir et commenter
+          </div>
+          <div className="text-caption text-text-muted mt-0.5">
+            C'est gratuit — la plateforme des enseignants tunisiens.
+          </div>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <GoogleButton
+            label="Continuer avec Google"
+            variant="primary"
+            size="md"
+            next={typeof window !== "undefined" ? window.location.pathname : "/app"}
+          />
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="text-caption text-text-muted hover:text-white underline underline-offset-2"
+          >
+            Continuer la lecture
+          </button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Fermer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-text-muted hover:text-white hover:bg-white/10 transition-colors md:hidden"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+/* Re-exported for the empty-state page in app/posts/[id]/page.tsx */
+export function PostDetailNotFound({ viewer }: { viewer: Profile | null }) {
+  return (
+    <div className="min-h-screen bg-bg">
+      <SlimTopBar viewer={viewer} />
+      <div className="glow-bg">
+        <div className="max-w-xl mx-auto px-4 md:px-6 pt-16 pb-24 text-center">
+          <h1 className="text-h1 text-white mb-3">
+            Ce post n'existe plus ou a été supprimé.
+          </h1>
+          <p className="text-body text-text-muted mb-8">
+            Le lien que tu as suivi pointe vers une publication qui n'est plus
+            disponible.
+          </p>
+          {viewer ? (
+            <Link href="/app" className="btn-primary">
+              <ArrowLeft className="w-4 h-4" />
+              Retour au fil
+            </Link>
+          ) : (
+            <Link href="/" className="btn-outline">
+              Retour à l'accueil
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PostDetailError({ viewer }: { viewer: Profile | null }) {
+  return (
+    <div className="min-h-screen bg-bg">
+      <SlimTopBar viewer={viewer} />
+      <div className="glow-bg">
+        <div className="max-w-xl mx-auto px-4 md:px-6 pt-16 pb-24 text-center">
+          <h1 className="text-h1 text-white mb-3">
+            Une erreur s'est produite.
+          </h1>
+          <p className="text-body text-text-muted mb-8">
+            Réessaie dans un instant — si le problème persiste, contacte-nous.
+          </p>
+          {viewer ? (
+            <Link href="/app" className="btn-primary">
+              <ArrowLeft className="w-4 h-4" />
+              Retour au fil
+            </Link>
+          ) : (
+            <Link href="/" className="btn-outline">
+              Retour à l'accueil
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return "à l’instant";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `il y a ${h} h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `il y a ${d} j`;
+  return new Date(iso).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+

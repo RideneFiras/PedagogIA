@@ -1,0 +1,90 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import CurrentUser, get_db, require_user
+from app.core.pagination import Page
+from app.core.security import bearer, require_user as require_user_dep
+from app.modules.posts import service
+from app.modules.posts.schemas import FeedFilters, PostCreate, PostOut, PostUpdate
+
+router = APIRouter(prefix="/posts", tags=["posts"])
+
+
+async def optional_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> CurrentUser | None:
+    """Try to identify the viewer; return None if no/invalid token.
+
+    Used so `liked_by_me` works for logged-in users while keeping endpoints
+    readable to unauthenticated visitors.
+    """
+    if creds is None or not creds.credentials:
+        return None
+    try:
+        return await require_user_dep(creds)
+    except Exception:
+        return None
+
+
+@router.get("", response_model=Page[PostOut])
+async def list_feed(
+    subject: str | None = None,
+    level: str | None = None,
+    region: str | None = None,
+    author_id: uuid.UUID | None = None,
+    q: str | None = Query(default=None, min_length=1, max_length=120),
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    viewer: CurrentUser | None = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+) -> Page[PostOut]:
+    filters = FeedFilters(
+        subject=subject, level=level, region=region, author_id=author_id, q=q
+    )
+    return await service.list_feed(
+        db,
+        filters=filters,
+        limit=limit,
+        offset=offset,
+        viewer_id=viewer.id if viewer else None,
+    )
+
+
+@router.post("", response_model=PostOut, status_code=status.HTTP_201_CREATED)
+async def create_post(
+    payload: PostCreate,
+    user: CurrentUser = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+) -> PostOut:
+    return await service.create(db, user.id, payload)
+
+
+@router.get("/{post_id}", response_model=PostOut)
+async def read_post(
+    post_id: uuid.UUID,
+    viewer: CurrentUser | None = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+) -> PostOut:
+    return await service.read(db, post_id, viewer_id=viewer.id if viewer else None)
+
+
+@router.patch("/{post_id}", response_model=PostOut)
+async def update_post(
+    post_id: uuid.UUID,
+    payload: PostUpdate,
+    user: CurrentUser = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+) -> PostOut:
+    return await service.update_own(db, user.id, post_id, payload)
+
+
+@router.delete("/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_post(
+    post_id: uuid.UUID,
+    user: CurrentUser = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    await service.delete_own(db, user.id, post_id)

@@ -1,0 +1,347 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  BookOpen,
+  Bookmark,
+  GraduationCap,
+  Heart,
+  MapPin,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+
+import { api } from "@/lib/api/client";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { avatarGradient, initials } from "@/lib/utils/avatar";
+import type { Post } from "@/types/api";
+
+import { ShareButton } from "@/features/posts/share-button";
+
+type Props = {
+  post: Post;
+  subjectMap: Map<string, string>;
+  levelMap: Map<string, string>;
+  /** Optional region map — falls back to using `post.author` only. */
+  regionMap?: Map<string, string>;
+  onUpdate: (post: Post) => void;
+  /** Called after a successful delete so the parent can drop the card. */
+  onDelete?: (postId: string) => void;
+};
+
+export function PostCard({
+  post,
+  subjectMap,
+  levelMap,
+  regionMap,
+  onUpdate,
+  onDelete,
+}: Props) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = supabaseBrowser();
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      setViewerId(data.user?.id ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isMine = viewerId !== null && viewerId === post.author.id;
+
+  const openDetail = () => router.push(`/app/posts/${post.id}`);
+
+  const toggleLike = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (busy) return;
+    setBusy(true);
+
+    const optimistic: Post = {
+      ...post,
+      liked_by_me: !post.liked_by_me,
+      likes_count: post.likes_count + (post.liked_by_me ? -1 : 1),
+    };
+    onUpdate(optimistic);
+
+    try {
+      const res = await api<{ liked: boolean; likes_count: number }>(
+        `/posts/${post.id}/like`,
+        { method: "POST", auth: true },
+      );
+      onUpdate({
+        ...post,
+        liked_by_me: res.liked,
+        likes_count: res.likes_count,
+      });
+    } catch {
+      onUpdate(post);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onDeletePost = async () => {
+    if (busy) return;
+    if (!window.confirm("Supprimer cette publication ? Cette action est définitive.")) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await api<void>(`/posts/${post.id}`, { method: "DELETE", auth: true });
+      onDelete?.(post.id);
+      router.refresh();
+    } catch {
+      // Surface a minimal cue — full toast system is out of scope here.
+      window.alert("Suppression impossible. Réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const subjectLabel = post.subject ? subjectMap.get(post.subject) : null;
+  const levelLabel = post.level ? levelMap.get(post.level) : null;
+  // Author region is not on the AuthorMini payload today — leave hook in place
+  // for when the backend exposes it. Card stays graceful without it.
+  const regionLabel = regionMap && post.author && (post.author as { region?: string | null }).region
+    ? regionMap.get((post.author as { region?: string | null }).region!)
+    : null;
+
+  return (
+    <article className="card card-interactive p-5 md:p-6 relative">
+      {/* Author + menu */}
+      <header className="flex items-start justify-between gap-3 mb-4">
+        <Link
+          href={`/app/profile/${post.author.id}`}
+          className="flex items-center gap-3 min-w-0 group/author"
+        >
+          <span
+            aria-hidden
+            className="avatar h-10 w-10 shrink-0 text-sm"
+            style={{ background: avatarGradient(post.author.id) }}
+          >
+            {initials(post.author.full_name)}
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-white truncate group-hover/author:text-primary transition-colors">
+              {post.author.full_name}
+            </div>
+            <div className="text-xs text-text-muted truncate">
+              {post.author.school
+                ? `${post.author.school} · ${timeAgo(post.created_at)}`
+                : timeAgo(post.created_at)}
+            </div>
+          </div>
+        </Link>
+
+        {isMine && (
+          <PostMenu
+            onEdit={() => router.push(`/app/posts/${post.id}?edit=1`)}
+            onDelete={onDeletePost}
+          />
+        )}
+      </header>
+
+      {/* Clickable body region — title + body + tags. Actions row sits outside. */}
+      <Link
+        href={`/app/posts/${post.id}`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDetail();
+          }
+        }}
+        className="block group/body"
+      >
+        <h2 className="text-h3 text-white mb-2 line-clamp-3 group-hover/body:text-primary transition-colors">
+          {post.title}
+        </h2>
+        <p className="text-text leading-relaxed whitespace-pre-wrap mb-4 line-clamp-4">
+          {post.body}
+        </p>
+
+        {(subjectLabel || levelLabel || regionLabel) && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            {subjectLabel && (
+              <span className="chip chip-display">
+                <BookOpen className="w-3 h-3" aria-hidden="true" />
+                {subjectLabel}
+              </span>
+            )}
+            {levelLabel && (
+              <span className="chip chip-display">
+                <GraduationCap className="w-3 h-3" aria-hidden="true" />
+                {levelLabel}
+              </span>
+            )}
+            {regionLabel && (
+              <span className="chip chip-display">
+                <MapPin className="w-3 h-3" aria-hidden="true" />
+                {regionLabel}
+              </span>
+            )}
+          </div>
+        )}
+      </Link>
+
+      {/* Actions */}
+      <div className="flex items-center gap-1 pt-3 border-t border-white/5">
+        <button
+          type="button"
+          onClick={toggleLike}
+          disabled={busy}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all min-h-[44px] sm:min-h-0 ${
+            post.liked_by_me
+              ? "text-primary bg-primary/10"
+              : "text-text-muted hover:text-white hover:bg-white/5"
+          } disabled:opacity-60`}
+          aria-pressed={post.liked_by_me}
+          aria-label={post.liked_by_me ? "Je n'aime plus" : "J'aime"}
+        >
+          <Heart
+            className={`w-4 h-4 transition-transform ${post.liked_by_me ? "scale-110" : ""}`}
+            fill={post.liked_by_me ? "currentColor" : "none"}
+            strokeWidth={2}
+          />
+          <span>J'aime{post.likes_count > 0 ? ` · ${post.likes_count}` : ""}</span>
+        </button>
+        <Link
+          href={`/app/posts/${post.id}`}
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-text-muted hover:text-white hover:bg-white/5 transition-colors min-h-[44px] sm:min-h-0"
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>
+            Commenter{post.comments_count > 0 ? ` · ${post.comments_count}` : ""}
+          </span>
+        </Link>
+        <ShareButton postId={post.id} postTitle={post.title} />
+        <button
+          type="button"
+          disabled
+          title="Bientôt — l'enregistrement de ressources arrive"
+          aria-label="Enregistrer (bientôt)"
+          className="ml-auto inline-flex items-center justify-center w-10 h-10 rounded-lg text-text-muted/60 cursor-not-allowed"
+        >
+          <Bookmark className="w-4 h-4" />
+        </button>
+      </div>
+
+      {post.comments_count > 0 && (
+        <Link
+          href={`/app/posts/${post.id}#comments`}
+          className="mt-3 inline-block text-caption text-text-muted hover:text-primary transition-colors"
+        >
+          Voir {post.comments_count === 1
+            ? "1 commentaire"
+            : `${post.comments_count} commentaires`}
+        </Link>
+      )}
+    </article>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <PostMenu> — 3-dot dropdown for the post owner.
+ * Click outside / Esc closes. "Modifier" is a deliberate stub: inline post
+ * editing is out of this wave's scope and "soon" lets the slot stay reserved.
+ * ────────────────────────────────────────────────────────────────────────── */
+function PostMenu({
+  onEdit,
+  onDelete,
+}: {
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="relative shrink-0" ref={ref}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Actions sur la publication"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center justify-center w-9 h-9 rounded-full text-text-muted hover:text-white hover:bg-white/10 transition-colors"
+      >
+        <MoreHorizontal className="w-5 h-5" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-10 z-20 w-56 rounded-xl border border-white/10 bg-surface shadow-lg overflow-hidden"
+          style={{ backgroundColor: "#1c3148" }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onEdit();
+            }}
+            className="w-full flex items-center gap-2 px-4 py-3 text-sm text-text hover:bg-white/5 transition-colors"
+          >
+            <Pencil className="w-4 h-4" />
+            <span>Modifier</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+            className="w-full flex items-center gap-2 px-4 py-3 text-sm text-[var(--danger)] hover:bg-white/5 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Supprimer</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const then = new Date(iso).getTime();
+  const diff = Date.now() - then;
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return "à l’instant";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `il y a ${h} h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `il y a ${d} j`;
+  return new Date(iso).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}

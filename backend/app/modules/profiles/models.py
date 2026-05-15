@@ -1,0 +1,32 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import String, Text, func
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.db import Base
+
+
+class Profile(Base):
+    """One row per authenticated teacher.
+
+    `id` matches `auth.users.id` so the JWT `sub` maps directly to a profile row.
+    """
+
+    __tablename__ = "profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    school: Mapped[str | None] = mapped_column(String(160))
+    region: Mapped[str | None] = mapped_column(String(80))
+    subjects: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default=list)
+    levels: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default=list)
+    bio: Mapped[str | None] = mapped_column(Text)
+    avatar_url: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    posts: Mapped[list["Post"]] = relationship(  # type: ignore[name-defined]  # forward ref
+        back_populates="author", cascade="all, delete-orphan"
+    )

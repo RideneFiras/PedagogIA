@@ -1,0 +1,28 @@
+# Defensive — subdirectory .gitignore files already cover env / build / dep dirs.
+# These rules catch root-level + cross-cutting junk.
+
+# Playwright MCP temp data
+.playwright-mcp/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Defensive — keep .env out everywhere (subdir .gitignores already handle this)
+.env
+.env.local
+.env.*.local
+
+# Node + Python build artefacts at any depth
+**/node_modules/
+**/__pycache__/
+**/.next/
+**/.venv/

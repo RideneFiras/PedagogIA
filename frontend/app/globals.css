@@ -1,0 +1,398 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #162639;
+  --primary: #26bc9e;
+  --secondary: #ffffff;
+  --surface: #1c3148;
+  --surface-2: #1f3954;
+  --text: rgba(255, 255, 255, 0.82);
+  --text-muted: rgba(255, 255, 255, 0.55);
+  --border: rgba(255, 255, 255, 0.1);
+
+  /* Typography scale — paired with Tailwind theme.fontSize tokens of the same name.
+     Display is landing-hero only. h1 is in-app page titles (NOT hero scale, per FINDINGS §3/§9).
+     body-lg = 20px is the "comfortable reading" size; close to CLAUDE.md §5's 22px guidance but
+     keeps the modular ratio cleaner against 16px body and 14px caption. */
+  --text-display: 3.5rem;     /* 56px — landing hero only */
+  --text-h1: 1.875rem;        /* 30px — in-app page titles */
+  --text-h2: 1.375rem;        /* 22px — section titles */
+  --text-h3: 1.125rem;        /* 18px */
+  --text-body-lg: 1.25rem;    /* 20px — long-form reading blocks */
+  --text-body: 1rem;          /* 16px — default */
+  --text-caption: 0.875rem;   /* 14px — meta, captions, field errors */
+
+  /* Error palette — calibrated red for #162639 dark navy background.
+     #ff6b6b on #162639 ≈ 5.7:1 contrast, comfortably above WCAG AA (4.5:1) for normal text. */
+  --danger: #ff6b6b;
+  --danger-border: rgba(255, 107, 107, 0.55);
+  --danger-bg: rgba(255, 107, 107, 0.10);
+  --danger-ring: rgba(255, 107, 107, 0.22);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(38, 188, 158, 0.35);
+  color: #ffffff;
+}
+
+/* Logo blend with navy background */
+.logo-blend {
+  mix-blend-mode: lighten;
+}
+
+/* Soft grain noise overlay for depth */
+.bg-grain {
+  background-image: radial-gradient(
+      circle at 20% 10%,
+      rgba(38, 188, 158, 0.08) 0%,
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 80% 70%,
+      rgba(38, 188, 158, 0.05) 0%,
+      transparent 50%
+    );
+}
+
+/* Ambient teal glow — sits behind sections, never blocks interaction */
+.glow-bg {
+  position: relative;
+}
+.glow-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(38, 188, 158, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 90% 30%, rgba(38, 188, 158, 0.10) 0%, transparent 50%);
+  z-index: 0;
+}
+.glow-bg > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Card surface with subtle gradient + shadow */
+.card {
+  background: linear-gradient(180deg, rgba(28, 49, 72, 0.85) 0%, rgba(22, 38, 57, 0.85) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 24px 60px -28px rgba(0, 0, 0, 0.45);
+  transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+.card:hover {
+  border-color: rgba(38, 188, 158, 0.30);
+}
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 30px 70px -28px rgba(0, 0, 0, 0.55);
+}
+
+/* Pill / chip — used for filters, badges */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  transition: all 180ms ease;
+}
+.chip:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+.chip-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--bg);
+}
+
+/* Form input — used everywhere for consistency */
+.input,
+.select,
+.textarea {
+  width: 100%;
+  background: rgba(22, 38, 57, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: #ffffff;
+  font-size: 0.95rem;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.input::placeholder,
+.textarea::placeholder {
+  color: rgba(255, 255, 255, 0.40);
+}
+.input:hover,
+.select:hover,
+.textarea:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: rgba(22, 38, 57, 0.9);
+  box-shadow: 0 0 0 3px rgba(38, 188, 158, 0.18);
+}
+
+/* Primary button */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--bg);
+  box-shadow: 0 12px 32px -12px rgba(38, 188, 158, 0.6);
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #2dd0ae;
+  transform: translateY(-1px);
+  box-shadow: 0 16px 36px -14px rgba(38, 188, 158, 0.7);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Outline button */
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border-radius: 9999px;
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: all 180ms ease;
+}
+.btn-outline:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Avatar — gradient-tinted initials derived from a seed */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  background: linear-gradient(135deg, #26bc9e 0%, #1a7e6d 100%);
+  box-shadow: 0 4px 16px -6px rgba(38, 188, 158, 0.55);
+  font-family: "Montserrat", system-ui, sans-serif;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0f1c2c;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f3954;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #26bc9e;
+}
+
+/* Focus ring — teal on navy ≈ 6.4:1 contrast (WCAG AA pass). Outline follows
+   each element's own border-radius in modern browsers, so we don't force a
+   border-radius here (forcing 4px would square off pill buttons / chips). */
+*:focus-visible {
+  outline: 2px solid #26bc9e;
+  outline-offset: 2px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Typography utilities — semantic aliases over the modular scale.
+   Display + h1–h3 use Montserrat (display family); body + caption use Inter.
+   Prefer these over ad-hoc text-3xl/font-bold combinations for app surfaces.
+   ────────────────────────────────────────────────────────────────────────── */
+.text-display {
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 800;
+  font-size: var(--text-display);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.text-h1 {
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: var(--text-h1);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.text-h2 {
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: var(--text-h2);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.text-h3 {
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: var(--text-h3);
+  line-height: 1.35;
+}
+.text-body-lg {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--text-body-lg);
+  line-height: 1.55;
+}
+.text-body {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--text-body);
+  line-height: 1.55;
+}
+.text-caption {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Chip variants — `.chip` (above) is the shared base shape. These modifiers
+   declare INTENT so the JSX is self-documenting and a11y/cursor states match.
+   `.chip-active` (above) remains the "selected" state for `.chip-select`.
+   ────────────────────────────────────────────────────────────────────────── */
+.chip-select {
+  cursor: pointer;
+  user-select: none;
+}
+.chip-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.chip-display {
+  cursor: default;
+}
+/* Override the base .chip hover so display chips stay visually static */
+.chip-display:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+  color: var(--text);
+}
+
+.chip-filter {
+  cursor: pointer;
+  padding-right: 0.4rem; /* tighter right side — leaves room for the × icon */
+  gap: 0.4rem;
+}
+.chip-filter .chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.65);
+  transition: background 150ms ease, color 150ms ease;
+}
+.chip-filter .chip-remove:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Error system — consumed by an upcoming <FieldError> + <FormSummary> pair.
+   `.field-error` styles the message line (icon comes from JSX, e.g. AlertCircle).
+   `[aria-invalid="true"]` on .input/.select/.textarea turns the field red without
+   needing a separate class name — pairs naturally with screen readers.
+   `.form-summary` is the top-of-form recap panel ("Vérifie X champs…").
+   ────────────────────────────────────────────────────────────────────────── */
+.field-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--danger);
+}
+
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"],
+.field-error-input {
+  border-color: var(--danger-border);
+}
+.input[aria-invalid="true"]:hover,
+.select[aria-invalid="true"]:hover,
+.textarea[aria-invalid="true"]:hover,
+.field-error-input:hover {
+  border-color: var(--danger);
+}
+.input[aria-invalid="true"]:focus,
+.select[aria-invalid="true"]:focus,
+.textarea[aria-invalid="true"]:focus,
+.field-error-input:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-ring);
+}
+
+.form-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+.form-summary strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

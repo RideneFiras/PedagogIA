@@ -1,0 +1,488 @@
+"use client";
+
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import {
+  GraduationCap,
+  MapPin,
+  MessageCircle,
+  Pencil,
+  UserPlus,
+} from "lucide-react";
+
+import { avatarGradient, initials } from "@/lib/utils/avatar";
+import type { Post, Profile, ReferenceData } from "@/types/api";
+
+import { PostCard } from "@/features/posts/post-card";
+
+type Props = {
+  profile: Profile;
+  viewer: Profile;
+  reference: ReferenceData;
+  posts: Post[];
+  /** Total post count from the backend pagination, when available. */
+  postsCount?: number;
+};
+
+type Tab = "publications" | "about";
+
+const MONTHS_FR = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+
+function formatJoined(iso: string | undefined | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${MONTHS_FR[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function firstName(full: string): string {
+  const parts = full.trim().split(/\s+/);
+  return parts[0] ?? full;
+}
+
+/**
+ * Banner gradient — reuses `avatarGradient(seed)` to keep per-user color
+ * consistency, but rotates the angle + adds a translucent stop so the
+ * banner and the overlapping avatar don't read as the exact same swatch.
+ */
+function bannerGradient(seed: string): string {
+  const base = avatarGradient(seed);
+  // Replace the avatar's "135deg" with a wider, flatter "100deg" sweep,
+  // then layer the navy bg at the bottom for depth. Keeps stops identical.
+  const rotated = base.replace("135deg", "100deg");
+  return `${rotated}, linear-gradient(180deg, rgba(0,0,0,0) 60%, rgba(22,38,57,0.35) 100%)`;
+}
+
+export function ProfileView({
+  profile,
+  viewer,
+  reference,
+  posts: initialPosts,
+  postsCount,
+}: Props) {
+  const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [tab, setTab] = useState<Tab>("publications");
+
+  const isOwn = profile.id === viewer.id;
+  const who = firstName(profile.full_name);
+
+  const regionLabel = useMemo(() => {
+    if (!profile.region) return null;
+    return reference.regions.find((r) => r.id === profile.region)?.label ?? null;
+  }, [profile.region, reference.regions]);
+
+  const subjectLabels = useMemo(
+    () =>
+      profile.subjects
+        .map((id) => reference.subjects.find((s) => s.id === id)?.label)
+        .filter((label): label is string => Boolean(label)),
+    [profile.subjects, reference.subjects],
+  );
+
+  const levelLabels = useMemo(
+    () =>
+      profile.levels
+        .map((id) => reference.levels.find((l) => l.id === id)?.label)
+        .filter((label): label is string => Boolean(label)),
+    [profile.levels, reference.levels],
+  );
+
+  const subjectMap = useMemo(
+    () => new Map(reference.subjects.map((s) => [s.id, s.label])),
+    [reference.subjects],
+  );
+  const levelMap = useMemo(
+    () => new Map(reference.levels.map((l) => [l.id, l.label])),
+    [reference.levels],
+  );
+
+  const onPostUpdated = (updated: Post) => {
+    setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  };
+
+  const count = postsCount ?? posts.length;
+  const joinedLabel = formatJoined(profile.created_at);
+  const publicationsLabel = isOwn
+    ? "Tes publications"
+    : `Publications de ${who}`;
+
+  return (
+    <div className="glow-bg">
+      <div className="max-w-3xl mx-auto px-0 sm:px-4 md:px-6 lg:px-8 pt-0 sm:pt-8 md:pt-12 pb-20">
+        {/* ──────────────────────────────────────────────────────────────
+            Hero — banner (gradient seeded by user id) + avatar + name/school + actions
+            ────────────────────────────────────────────────────────── */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+          className="card overflow-hidden p-0 sm:rounded-2xl rounded-none border-x-0 sm:border-x"
+        >
+          {/* Banner — ~100px mobile, ~160px desktop. Gradient seeded by user id. */}
+          <div
+            aria-hidden
+            className="relative h-[100px] sm:h-40 w-full"
+            style={{ background: bannerGradient(profile.id) }}
+          >
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  "radial-gradient(circle at 80% 10%, rgba(255,255,255,0.16) 0%, transparent 55%)",
+              }}
+            />
+          </div>
+
+          {/* Identity row — avatar overlaps the banner bottom (Facebook pattern). */}
+          <div className="px-5 sm:px-8 pb-6 -mt-10 sm:-mt-14">
+            <div className="flex items-end justify-between gap-3 flex-wrap">
+              <div className="flex items-end gap-4 min-w-0">
+                {/* Avatar — 80px mobile, 96px desktop. 4px bg-coloured ring carves
+                    a clean shape against the banner. Phase 1.5.B drops the real
+                    photo here; the gradient + initials stays as fallback. */}
+                <span
+                  aria-label={profile.full_name}
+                  className="avatar h-20 w-20 sm:h-24 sm:w-24 text-2xl sm:text-3xl ring-4 ring-bg shrink-0"
+                  style={{ background: avatarGradient(profile.id) }}
+                >
+                  {initials(profile.full_name)}
+                </span>
+                <div className="min-w-0 pb-1">
+                  <h1 className="text-h1 text-white truncate">
+                    {profile.full_name}
+                  </h1>
+                  {(profile.school || regionLabel) && (
+                    <p className="text-caption text-text-muted mt-1 flex items-center gap-1.5 truncate">
+                      {regionLabel && <MapPin size={14} aria-hidden="true" />}
+                      <span className="truncate">
+                        {[profile.school, regionLabel]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Actions — stack to full width below the identity row on mobile.
+                  Own: edit. Public: disabled Suivre + Message stubs (Phase 1.5). */}
+              <div className="flex items-center gap-2 pb-1 shrink-0 w-full sm:w-auto">
+                {isOwn ? (
+                  <Link
+                    href="/app/profile/edit"
+                    className="btn-outline text-sm w-full sm:w-auto justify-center"
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                    Modifier mon profil
+                  </Link>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      title="Bientôt disponible"
+                      className="btn-outline text-sm opacity-60 cursor-not-allowed flex-1 sm:flex-none justify-center"
+                    >
+                      <UserPlus size={14} aria-hidden="true" />
+                      Suivre
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      title="Bientôt disponible"
+                      className="btn-outline text-sm opacity-60 cursor-not-allowed flex-1 sm:flex-none justify-center"
+                    >
+                      <MessageCircle size={14} aria-hidden="true" />
+                      Message
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Stats row — text-only micro-stats. No follower counts (Phase 1.5). */}
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-text-muted">
+              <span>
+                <strong className="text-white font-semibold">{count}</strong>{" "}
+                {count === 1 ? "publication" : "publications"}
+              </span>
+              {joinedLabel && (
+                <>
+                  <span aria-hidden className="text-text-muted/50">
+                    ·
+                  </span>
+                  <span>Membre depuis {joinedLabel}</span>
+                </>
+              )}
+              {subjectLabels.length > 0 && (
+                <>
+                  <span aria-hidden className="text-text-muted/50">
+                    ·
+                  </span>
+                  <span>
+                    {subjectLabels.length}{" "}
+                    {subjectLabels.length === 1 ? "matière" : "matières"}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </motion.section>
+
+        {/* ──────────────────────────────────────────────────────────────
+            Tabs — Publications (default) + À propos. Tab state is local;
+            no URL routing in v1 (FINDINGS §6).
+            ────────────────────────────────────────────────────────── */}
+        <div
+          role="tablist"
+          aria-label="Sections du profil"
+          className="mt-6 px-5 sm:px-0 flex items-center border-b border-border"
+        >
+          <TabButton
+            label="Publications"
+            badge={count > 0 ? count : undefined}
+            active={tab === "publications"}
+            onClick={() => setTab("publications")}
+            controls="panel-publications"
+          />
+          <TabButton
+            label="À propos"
+            active={tab === "about"}
+            onClick={() => setTab("about")}
+            controls="panel-about"
+          />
+        </div>
+
+        {/* ──────────────────────────────────────────────────────────────
+            Panels
+            ────────────────────────────────────────────────────────── */}
+        <div className="mt-6 px-5 sm:px-0">
+          {tab === "publications" ? (
+            <section
+              role="tabpanel"
+              id="panel-publications"
+              aria-labelledby="tab-publications"
+            >
+              <h2 className="sr-only">{publicationsLabel}</h2>
+              {posts.length === 0 ? (
+                <div className="card p-8 text-center space-y-3">
+                  <p className="text-body text-text">
+                    {isOwn
+                      ? "Tu n'as encore rien publié. Lance-toi !"
+                      : `${who} n'a encore rien publié.`}
+                  </p>
+                  {isOwn && (
+                    <Link
+                      href="/app"
+                      className="btn-primary inline-flex"
+                    >
+                      Publier ma première fiche
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <ul className="space-y-4">
+                  {posts.map((post, i) => (
+                    <motion.li
+                      key={post.id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.45,
+                        delay: Math.min(i * 0.04, 0.24),
+                      }}
+                    >
+                      <PostCard
+                        post={post}
+                        subjectMap={subjectMap}
+                        levelMap={levelMap}
+                        onUpdate={onPostUpdated}
+                      />
+                    </motion.li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : (
+            <section
+              role="tabpanel"
+              id="panel-about"
+              aria-labelledby="tab-about"
+              className="space-y-6"
+            >
+              {/* Bio */}
+              <div className="card p-6">
+                <h3 className="text-h3 text-white mb-3">À propos</h3>
+                {profile.bio ? (
+                  <p className="text-body-lg text-text leading-relaxed whitespace-pre-wrap">
+                    {profile.bio}
+                  </p>
+                ) : isOwn ? (
+                  <p className="text-body text-text-muted">
+                    Ajoute une bio depuis{" "}
+                    <Link
+                      href="/app/profile/edit"
+                      className="text-primary hover:underline"
+                    >
+                      Modifier mon profil
+                    </Link>
+                    .
+                  </p>
+                ) : null}
+              </div>
+
+              {/* Enseignement — subjects + levels. chip-display (read-only). */}
+              <div className="card p-6 space-y-5">
+                <h3 className="text-h3 text-white">Enseignement</h3>
+
+                <div>
+                  <p className="text-caption text-text-muted mb-2">
+                    {isOwn ? "Mes matières" : "Matières enseignées"}
+                  </p>
+                  {subjectLabels.length === 0 ? (
+                    <p className="text-body text-text-muted italic">
+                      Aucune matière renseignée.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {subjectLabels.map((label) => (
+                        <span key={label} className="chip chip-display">
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-caption text-text-muted mb-2">
+                    {isOwn ? "Mes niveaux" : "Niveaux enseignés"}
+                  </p>
+                  {levelLabels.length === 0 ? (
+                    <p className="text-body text-text-muted italic">
+                      Aucun niveau renseigné.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {levelLabels.map((label) => (
+                        <span key={label} className="chip chip-display">
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Établissement */}
+              <div className="card p-6">
+                <h3 className="text-h3 text-white mb-3 flex items-center gap-2">
+                  <GraduationCap
+                    size={18}
+                    className="text-primary"
+                    aria-hidden="true"
+                  />
+                  Établissement
+                </h3>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-body">
+                  <div>
+                    <dt className="text-caption text-text-muted">École</dt>
+                    <dd className="text-text mt-0.5">
+                      {profile.school ?? (
+                        <span className="text-text-muted italic">
+                          Non renseignée
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-caption text-text-muted">
+                      Gouvernorat
+                    </dt>
+                    <dd className="text-text mt-0.5">
+                      {regionLabel ?? (
+                        <span className="text-text-muted italic">
+                          Non renseigné
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Tab button — ≥44 px tap target, full-width 50/50 on mobile,
+   teal underline on active. */
+function TabButton({
+  label,
+  badge,
+  active,
+  onClick,
+  controls,
+}: {
+  label: string;
+  badge?: number;
+  active: boolean;
+  onClick: () => void;
+  controls: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${controls.replace("panel-", "")}`}
+      aria-selected={active}
+      aria-controls={controls}
+      onClick={onClick}
+      className={[
+        "relative inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3",
+        "flex-1 sm:flex-none min-h-[44px] text-body font-medium transition-colors",
+        active
+          ? "text-primary"
+          : "text-text-muted hover:text-white",
+      ].join(" ")}
+    >
+      {label}
+      {typeof badge === "number" && (
+        <span
+          className={[
+            "text-caption font-semibold tabular-nums",
+            active ? "text-primary" : "text-text-muted",
+          ].join(" ")}
+        >
+          {badge}
+        </span>
+      )}
+      <span
+        aria-hidden
+        className={[
+          "absolute left-0 right-0 -bottom-px h-0.5 transition-all",
+          active ? "bg-primary opacity-100" : "bg-transparent opacity-0",
+        ].join(" ")}
+      />
+    </button>
+  );
+}
