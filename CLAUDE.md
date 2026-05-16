@@ -12,11 +12,11 @@
 
 - **Phase 1 (now) — Social MVP**: Google OAuth login, teacher profiles (full name, subjects, school, region, bio), posts (CRUD + like + comment + share), feed with subject / level / region filters + free-text search + paginated "afficher plus", per-teacher profile pages.
 - **Phase 1.5 (next) — Facebook-style polish**: profile photos, reactions beyond like, in-app notifications, follow, image attachments on posts, direct messages, bookmarks. See `docs/ROADMAP.md` for the ordered list.
-- **Phase 2 (later) — AI features**: Smart Prep (fiche generation aligned with official textbooks), Smart Scan (paper exercise OCR), Zen Pro (burnout indicator). **Do not scaffold AI features ahead.** Build the first one E2E or don't start; details in `docs/ROADMAP.md` §Phase 2.
+- **Phase 2 (later) — AI features**: Smart Prep (fiche generation aligned with official textbooks), Co-création (the social MVP — already shipped under Phase 1), Zen Pro (burnout / wellbeing). Smart Scan (paper exercise OCR) is **NOT** in the committed trio — landing copy and this doc agree on Smart Prep / Co-création / Zen Pro. The only confirmed AI UX slot is the in-composer creator (subject → module → chapitre → format → save / post → credits) reserved for Smart Prep. **Do not scaffold AI features ahead.** Build the first one E2E or don't start; details in `docs/ROADMAP.md` §Phase 2.
 
 ### Audience reality check — **non-negotiable**
 
-The primary user is a **40–60-year-old Tunisian primary-school teacher**, already comfortable with **Facebook**, suspicious of "new app" learning curves. Every UI decision in the authenticated app must pass the test "would this feel like a different version of Facebook?". Where the landing page can be more editorial, the app interior must lean familiar:
+The primary user is a **Tunisian teacher** (any level — primary, collège, lycée — any age), already comfortable with **Facebook**, suspicious of "new app" learning curves. Every UI decision in the authenticated app must pass the test "would this feel like a different version of Facebook?". Where the landing page can be more editorial, the app interior must lean familiar:
 
 - One chronological feed. No algorithmic black-box reordering.
 - Big touch targets (≥ 44 px), generous spacing, 16 px base font (22 px on reading blocks).
