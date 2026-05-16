@@ -1,7 +1,59 @@
 # Pedagog'IA — Next Steps (post-Audit)
 
 > Forward-looking plan. **This file picks up AFTER `docs/FINDINGS.md` is fully addressed.**
->
+
+---
+
+## Master goal + dep graph (locked 2026-05-16)
+
+**Definition of done = "v1 launch-ready":**
+
+1. ✅ **Phase 0 audit clear** — done (modulo open hygiene punch list, see below).
+2. ✅ **Owner decisions locked** — module trio (Smart Prep / Co-création / Zen Pro), audience age dropped, post visibility Option A, subject list broad, hero AI promise kept.
+3. ⏳ **All Phase 1.5 chunks 1.5.A → 1.5.K shipped E2E** (1.5.L — email digests / search v2 / moderation — deferred until v1 launches per the original NEXT_STEPS).
+4. ⏳ **Phase 2 prep placeholders shipped** — composer "✨ Créer avec l'IA — bientôt" (§2.0.A) + sidebar "✨ IA" stub (§2.0.B). Landing alignment (§2.0.C) is no-op given the trio is locked.
+5. ⏳ **Phase 2.A — first AI feature E2E** — Smart Prep (subject → module → chapitre → format → save / post → credits) shipped end-to-end. **Only 2.A counts as "done" — 2.B/C/D wait their slot per ROADMAP discipline.**
+6. ⏳ **Phase 0 hygiene closed** — backend tests for the 500 path, RLS verify script, CORS prod check, rate limiting, source footnotes on landing, "Demander une démo" target verified, mobile re-audit pass.
+
+**Order of execution (dep-aware, with parallelism strategy):**
+
+| Stage | Work | Parallel-safe? |
+|---|---|---|
+| Stage 0 — NOW | Eyeball wave 1+2+3 via Playwright; user runs `0002_profile_levels.sql` in Supabase; optional Phase 0 hygiene cleanup batch | hygiene = parallel |
+| Stage 1a | **1.5.A** Public post detail UX + overlay (already structurally in place from wave 2) | leaf — solo |
+| Stage 1b | **1.5.B** Avatar upload (new Supabase Storage bucket + signed upload + `<Image>` swap on every avatar surface) | parallel-safe with 1a |
+| Stage 1c | **1.5.G** Image attachments on posts | parallel-safe with 1a/1b |
+| Stage 1d | **1.5.J** Drafts (depends on Option A visibility — now confirmed) | parallel-safe with 1a/1b/1c |
+| Stage 2 | **1.5.C** Reactions beyond ❤ → **1.5.D** Who-liked list | sequential within branch (D consumes C's reaction kinds) |
+| Stage 3 | **1.5.E** Follow + people-search (`/profiles?q=`) | independent of 1.5.A-D |
+| Stage 4 | **1.5.F** Notifications + **1.5.I** Direct messages | parallel with each other, both gated on 1.5.E |
+| Stage 5 | **1.5.H** Bookmarks + profile tabs system | leaf — solo |
+| Stage 6 | **2.0.A + 2.0.B** Phase 2 prep placeholders | leaf — solo |
+| Stage 7 | **1.5.K** Mobile polish + PWA install prompt + bottom-tab "+" affordance if owner reopens that decision | leaf — solo |
+| Stage 8 | **2.A** Smart Prep first AI feature E2E (data + inference + UX) | gated on legal answer re: textbook IP per ROADMAP §Phase 2 |
+| Stage 9 | **v1 launch readiness** — hygiene punch list closed, Lighthouse pass, sitemap + OG, final E2E walkthrough | sequential |
+
+**Working rules during this run (don't break):**
+
+- One chunk = one feature = one bundle of PRs / commits. Don't smear chunks together.
+- Audit findings respected on every chunk (see `docs/FINDINGS-RESOLVED.md` for the 🔁 deferred list — each chunk inherits its own deferred-finding subset).
+- Module README + CLAUDE.md updated on every substantive surface change.
+- Parallel where safe within a stage, sequential across stages.
+- Eyeball at the end of each stage before starting the next.
+
+**Open at this moment (Phase 0 hygiene — close in parallel batch or absorb into Stage 9):**
+
+- Backend tests directory + regression test for `GET /posts/{id}`
+- RLS verification one-shot script
+- CORS prod-origin tightening
+- Rate limiting on `/posts` and `/profiles/{id}`
+- Stat sourcing / "Source : …" footnotes on landing hero
+- "Demander une démo" CTA destination verification
+- Mobile re-audit of onboarding / profile / profile-edit / hamburger drawer / logout flow
+- Spell-check styling on composer (low priority visual nit)
+
+---
+
 > **Order of work (locked 2026-05-15 with owner):**
 >
 > 1. **Phase 0 — Audit fixes.** Burn down `docs/FINDINGS.md` from the smallest item to the biggest, organised in waves so independent fixes run in parallel. **Nothing in this NEXT_STEPS document starts until the audit is fully cleared.**
