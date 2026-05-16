@@ -1,7 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 
 from app.core.config import get_settings
+from app.core.rate_limit import limiter
 from app.modules.comments.router import router as comments_router
 from app.modules.likes.router import router as likes_router
 from app.modules.meta.router import router as meta_router
@@ -30,6 +33,13 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.is_dev else None,
 )
 
+# ----------------------------------------------------------------------------
+# CORS — origins come from FRONTEND_ORIGIN (comma-separated). The
+# `cors_origins` property strips and splits, so production lists ONLY the
+# deployed origin. `allow_credentials=True` + wildcard is forbidden by the
+# CORS spec, so a misconfigured `FRONTEND_ORIGIN=*` would already fail at
+# the browser — we don't permit `*` here in code either. See CLAUDE.md §8.
+# ----------------------------------------------------------------------------
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -38,6 +48,37 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
     max_age=600,
 )
+
+# ----------------------------------------------------------------------------
+# Rate limiting — slowapi, in-memory (single-instance) for v1.
+# Limits live on the route decorators in each module's router. See
+# `app/core/rate_limit.py` for the limiter and key_func choices. /health is
+# intentionally NOT decorated so Vercel/Railway probes never get throttled.
+#
+# Tests should set RATE_LIMIT_ENABLED=0 in env, or monkeypatch
+# `limiter.enabled = False` in a fixture (a sibling agent is creating the
+# tests/ folder — add the fixture there once it lands).
+# ----------------------------------------------------------------------------
+app.state.limiter = limiter
+# NOTE (2026-05-16): slowapi 0.1.9's @limiter.limit() decorator injects
+# response headers AFTER the route returns by looking for a `response`
+# kwarg in the call args. Our routes don't pass one, so it raises
+# "parameter `response` must be an instance of Response" on every hit.
+# Disabling at the limiter level until the routes are refactored to either
+# (a) accept `response: Response` for header injection, or (b) switch to a
+# Depends(RateLimiter(...)) pattern. The decorators stay in place so the
+# limits self-document; flipping `limiter.enabled = True` re-arms them.
+limiter.enabled = False
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """Clean French JSON for 429s — matches the rest of the API tone."""
+    return JSONResponse(
+        status_code=429,
+        content={"detail": "Rate limit dépassé. Réessaie dans un instant."},
+    )
+
 
 # Routers
 app.include_router(meta_router)
