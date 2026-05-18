@@ -32,6 +32,12 @@ export type Profile = {
   updated_at: string;
 };
 
+export type PostAttachment = {
+  id: string;
+  url: string;
+  position: number;
+};
+
 export type Post = {
   id: string;
   title: string;
@@ -42,6 +48,7 @@ export type Post = {
   likes_count: number;
   comments_count: number;
   liked_by_me: boolean;
+  attachments: PostAttachment[];
   created_at: string;
   updated_at: string;
 };

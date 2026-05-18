@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, CheckCircle2, ExternalLink, Save } from "lucide-react";
 
 import { api, ApiError } from "@/lib/api/client";
+import { AvatarUpload } from "@/components/ui/AvatarUpload";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { FieldError, FormSummary } from "@/components/ui/FieldError";
 import { useFieldErrors } from "@/hooks/useFieldErrors";
@@ -34,6 +35,9 @@ export function ProfileEditForm({ profile, reference }: Props) {
   );
   const [levels, setLevels] = useState<Set<string>>(new Set(profile.levels));
   const [bio, setBio] = useState(profile.bio ?? "");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    profile.avatar_url ?? null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -108,6 +112,28 @@ export function ProfileEditForm({ profile, reference }: Props) {
     return () => window.clearTimeout(t);
   }, [savedAt]);
 
+  /* Avatar upload — PATCH immediately on success so the new photo persists
+     even if the user navigates away without clicking "Enregistrer". Mirrors
+     the Facebook pattern (photo update is its own commit). */
+  const onAvatarUploaded = async (url: string) => {
+    setAvatarUrl(url);
+    try {
+      await api<Profile>("/profiles/me", {
+        method: "PATCH",
+        auth: true,
+        body: { avatar_url: url },
+      });
+      setSavedAt(Date.now());
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : "La photo a été téléversée mais n'a pas pu être enregistrée. Réessaie.";
+      fe.setError("submit", message);
+    }
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
@@ -127,6 +153,7 @@ export function ProfileEditForm({ profile, reference }: Props) {
           subjects: Array.from(subjects),
           levels: Array.from(levels),
           bio: bio.trim() || null,
+          avatar_url: avatarUrl,
         },
       });
       setSavedAt(Date.now());
@@ -200,6 +227,26 @@ export function ProfileEditForm({ profile, reference }: Props) {
           noValidate
         >
           {showSummary && <FormSummary errors={fe.summary} />}
+
+          {/* Photo de profil — direct-to-Supabase upload, auto-saved on success.
+              Recognition by face matters more than by name for the 40–60 yo
+              Tunisian teacher audience (CLAUDE.md §1). */}
+          <div>
+            <span className="block text-caption font-semibold text-white mb-1.5">
+              Ta photo de profil{" "}
+              <span className="text-text-muted font-normal">(facultatif)</span>
+            </span>
+            <p className="text-caption text-text-muted mb-3">
+              Tes collègues te reconnaîtront plus vite. JPG, PNG ou WebP, 5 Mo max.
+            </p>
+            <AvatarUpload
+              currentUrl={avatarUrl}
+              fullName={fullName || profile.full_name}
+              userId={profile.id}
+              onUploaded={onAvatarUploaded}
+              size={96}
+            />
+          </div>
 
           {/* Full name */}
           <div>

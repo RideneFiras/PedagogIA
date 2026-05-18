@@ -5,18 +5,20 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
   Bookmark,
   GraduationCap,
   Heart,
   MessageSquare,
+  Search,
   X,
 } from "lucide-react";
 
+import { Avatar } from "@/components/ui/Avatar";
 import { GoogleButton } from "@/features/auth/google-button";
 import { api } from "@/lib/api/client";
-import { avatarGradient, initials } from "@/lib/utils/avatar";
 import type { Comment, Page, Post, Profile, ReferenceData } from "@/types/api";
 
 import { CommentsThread } from "@/features/comments/comments-thread";
@@ -36,6 +38,9 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
   const [post, setPost] = useState<Post>(initialPost);
   const [busy, setBusy] = useState(false);
   const isAnon = viewer === null;
+  // Path used as the OAuth `next` so anon viewers land back on this post
+  // after sign-in (not the default `/app` feed). Stable across renders.
+  const postPath = `/app/posts/${post.id}`;
 
   const subjectLabel = useMemo(() => {
     if (!post.subject) return null;
@@ -138,7 +143,7 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
 
   return (
     <div className="min-h-screen bg-bg">
-      <SlimTopBar viewer={viewer} />
+      <SlimTopBar viewer={viewer} signInNext={postPath} />
 
       <div className="glow-bg">
         <div className="max-w-3xl mx-auto px-4 md:px-6 lg:px-8 pt-6 md:pt-10 pb-32">
@@ -165,13 +170,7 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
                 className="flex items-center gap-3 min-w-0 group/author"
                 onClick={isAnon ? promptSignUp : undefined}
               >
-                <span
-                  aria-hidden
-                  className="avatar h-12 w-12 shrink-0 text-base"
-                  style={{ background: avatarGradient(post.author.id) }}
-                >
-                  {initials(post.author.full_name)}
-                </span>
+                <Avatar profile={post.author} size={48} textClassName="text-base" />
                 <div className="min-w-0">
                   <div className="text-body font-semibold text-white truncate group-hover/author:text-primary transition-colors">
                     {post.author.full_name}
@@ -203,11 +202,57 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
               </div>
             )}
 
+            {/* Single-image hero ABOVE the title — Facebook-style "image is
+                the lede" treatment when there's only one attachment. */}
+            {post.attachments && post.attachments.length === 1 && (
+              <section
+                id="attachments"
+                aria-label="Image de la publication"
+                className="mb-6 overflow-hidden rounded-xl border border-white/5 bg-surface-2"
+              >
+                <Image
+                  src={post.attachments[0].url}
+                  alt=""
+                  width={1600}
+                  height={1200}
+                  sizes="(max-width: 768px) 100vw, 720px"
+                  className="w-full h-auto max-h-[720px] object-contain"
+                  priority
+                />
+              </section>
+            )}
+
             <h1 className="text-h1 text-white mb-4">{post.title}</h1>
 
             <div className="text-body-lg text-text whitespace-pre-wrap">
               {post.body}
             </div>
+
+            {/* Multi-image gallery BELOW the body — vertical stack so each
+                image reads at full width without cropping. */}
+            {post.attachments && post.attachments.length >= 2 && (
+              <section
+                id="attachments"
+                aria-label="Images de la publication"
+                className="mt-6 flex flex-col gap-4"
+              >
+                {post.attachments.map((a) => (
+                  <div
+                    key={a.id}
+                    className="overflow-hidden rounded-xl border border-white/5 bg-surface-2"
+                  >
+                    <Image
+                      src={a.url}
+                      alt=""
+                      width={1600}
+                      height={1200}
+                      sizes="(max-width: 768px) 100vw, 720px"
+                      className="w-full h-auto max-h-[720px] object-contain"
+                    />
+                  </div>
+                ))}
+              </section>
+            )}
 
             {/* Actions row */}
             <div className="flex items-center gap-1 pt-5 mt-6 border-t border-white/5">
@@ -271,6 +316,9 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.05 }}
+            // scroll-margin clears the sticky slim top bar (h-14 = 3.5rem)
+            // when arriving via "#comments" anchor from the feed card.
+            style={{ scrollMarginTop: "5rem" }}
           >
             {isAnon ? (
               <AnonCommentsView
@@ -302,7 +350,14 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
  * Logged-in: avatar pill + "Retour au fil".
  * Anonymous: "Se connecter" Google CTA.
  * ────────────────────────────────────────────────────────────────────────── */
-function SlimTopBar({ viewer }: { viewer: Profile | null }) {
+function SlimTopBar({
+  viewer,
+  signInNext = "/app",
+}: {
+  viewer: Profile | null;
+  /** Path to return to after OAuth. Defaults to `/app` for the not-found / error chrome. */
+  signInNext?: string;
+}) {
   return (
     <header className="sticky top-0 z-30 border-b border-white/5 bg-bg/85 backdrop-blur supports-[backdrop-filter]:bg-bg/60">
       <div className="max-w-5xl mx-auto px-4 md:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
@@ -330,13 +385,7 @@ function SlimTopBar({ viewer }: { viewer: Profile | null }) {
               className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 border border-white/10 hover:border-white/25 transition-colors"
               aria-label="Mon profil"
             >
-              <span
-                aria-hidden
-                className="avatar w-7 h-7 text-xs"
-                style={{ background: avatarGradient(viewer.id) }}
-              >
-                {initials(viewer.full_name)}
-              </span>
+              <Avatar profile={viewer} size={28} textClassName="text-xs" />
               <span className="hidden sm:inline text-caption text-white truncate max-w-[140px]">
                 {viewer.full_name}
               </span>
@@ -348,7 +397,7 @@ function SlimTopBar({ viewer }: { viewer: Profile | null }) {
             variant="pill"
             size="md"
             withIcon={false}
-            next="/app"
+            next={signInNext}
           />
         )}
       </div>
@@ -396,13 +445,7 @@ function AnonCommentsView({
         <ul className="space-y-4">
           {items.map((c) => (
             <li key={c.id} className="flex items-start gap-3">
-              <span
-                aria-hidden
-                className="avatar h-9 w-9 shrink-0 text-xs"
-                style={{ background: avatarGradient(c.author.id) }}
-              >
-                {initials(c.author.full_name)}
-              </span>
+              <Avatar profile={c.author} size={36} textClassName="text-xs" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-body font-semibold text-white truncate">
@@ -428,61 +471,86 @@ function AnonCommentsView({
  * <SignUpOverlay> — Facebook-style sticky bottom panel for anon visitors.
  * Triggered by the page's IntersectionObserver once they've scrolled past the
  * sentinel, OR forced open when they try to interact (like/comment/share).
- * "Continuer la lecture" dismisses for the tab session.
+ * "Continuer la lecture" or a tap on the dimmed backdrop dismisses for the tab
+ * session. The Google OAuth button passes the current path as `next` so the
+ * user lands BACK on this post after signing in (not the default `/app`).
  * ────────────────────────────────────────────────────────────────────────── */
 function SignUpOverlay({
   onDismiss,
-  postId: _postId,
+  postId,
 }: {
   onDismiss: () => void;
   postId: string;
 }) {
-  // postId currently unused — reserved for analytics ("which post drove sign-up").
-  void _postId;
+  // Resolved once on mount — `window.location.pathname` is the post URL the
+  // anon viewer arrived on (e.g. `/app/posts/<id>`). Falling back to the
+  // canonical detail route keeps the SSR / first-render path safe.
+  const nextPath = useMemo(() => {
+    if (typeof window === "undefined") return `/app/posts/${postId}`;
+    return window.location.pathname || `/app/posts/${postId}`;
+  }, [postId]);
+
   return (
-    <motion.div
-      initial={{ y: "100%", opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      exit={{ y: "100%", opacity: 0 }}
-      transition={{ type: "tween", duration: 0.28, ease: "easeOut" }}
-      role="region"
-      aria-label="Rejoindre Pedagog'IA"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80"
-    >
-      <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 md:py-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-5">
-        <div className="flex-1 min-w-0">
-          <div className="text-body font-semibold text-white">
-            Rejoins Pedagog'IA pour réagir et commenter
-          </div>
-          <div className="text-caption text-text-muted mt-0.5">
-            C'est gratuit — la plateforme des enseignants tunisiens.
-          </div>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <GoogleButton
-            label="Continuer avec Google"
-            variant="primary"
-            size="md"
-            next={typeof window !== "undefined" ? window.location.pathname : "/app"}
-          />
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="text-caption text-text-muted hover:text-white underline underline-offset-2"
-          >
-            Continuer la lecture
-          </button>
+    <>
+      {/* Backdrop — tap-to-dismiss matches the mobile "sheet" mental model.
+          Sits below the panel (z-30) so taps outside the card close it but
+          taps inside the panel itself still fall through to its buttons. */}
+      <motion.button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Fermer"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="fixed inset-0 z-30 bg-bg/60 backdrop-blur-[2px] cursor-pointer"
+      />
+      <motion.div
+        initial={{ y: "100%", opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: "100%", opacity: 0 }}
+        transition={{ type: "tween", duration: 0.28, ease: "easeOut" }}
+        role="region"
+        aria-label="Rejoindre Pedagog'IA"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85"
+      >
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 md:py-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-5 relative">
+          {/* Mobile close — absolute-positioned so the heading reads cleanly */}
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Fermer"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-text-muted hover:text-white hover:bg-white/10 transition-colors md:hidden"
+            className="md:hidden absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-full text-text-muted hover:text-white hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
+
+          <div className="flex-1 min-w-0 pr-10 md:pr-0">
+            <div className="text-body font-semibold text-white">
+              Rejoins Pedagog'IA pour réagir et commenter
+            </div>
+            <div className="text-caption text-text-muted mt-0.5">
+              C'est gratuit — la plateforme des enseignants tunisiens.
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 shrink-0">
+            <GoogleButton
+              label="Continuer avec Google"
+              variant="primary"
+              size="md"
+              next={nextPath}
+            />
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="text-caption text-text-muted hover:text-white underline underline-offset-2 self-center sm:self-auto min-h-[44px] sm:min-h-0 px-2"
+            >
+              Continuer la lecture
+            </button>
+          </div>
         </div>
-      </div>
-    </motion.div>
+      </motion.div>
+    </>
   );
 }
 
@@ -493,20 +561,28 @@ export function PostDetailNotFound({ viewer }: { viewer: Profile | null }) {
       <SlimTopBar viewer={viewer} />
       <div className="glow-bg">
         <div className="max-w-xl mx-auto px-4 md:px-6 pt-16 pb-24 text-center">
+          <div
+            aria-hidden
+            className="mx-auto mb-6 inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary"
+          >
+            <Search className="w-7 h-7" strokeWidth={1.8} />
+          </div>
           <h1 className="text-h1 text-white mb-3">
-            Ce post n'existe plus ou a été supprimé.
+            Ce post est introuvable.
           </h1>
-          <p className="text-body text-text-muted mb-8">
-            Le lien que tu as suivi pointe vers une publication qui n'est plus
-            disponible.
+          <p className="text-body text-text-muted mb-8 leading-relaxed">
+            Le lien que tu as suivi pointe vers une publication qui n'existe plus
+            ou a été supprimée par son auteur. Pas de souci — il y a beaucoup
+            d'autres choses à lire.
           </p>
           {viewer ? (
-            <Link href="/app" className="btn-primary">
+            <Link href="/app" className="btn-primary inline-flex items-center gap-2">
               <ArrowLeft className="w-4 h-4" />
               Retour au fil
             </Link>
           ) : (
-            <Link href="/" className="btn-outline">
+            <Link href="/" className="btn-outline inline-flex items-center gap-2">
+              <ArrowLeft className="w-4 h-4" />
               Retour à l'accueil
             </Link>
           )}
@@ -522,19 +598,27 @@ export function PostDetailError({ viewer }: { viewer: Profile | null }) {
       <SlimTopBar viewer={viewer} />
       <div className="glow-bg">
         <div className="max-w-xl mx-auto px-4 md:px-6 pt-16 pb-24 text-center">
+          <div
+            aria-hidden
+            className="mx-auto mb-6 inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-500/10 text-red-400"
+          >
+            <AlertCircle className="w-7 h-7" strokeWidth={1.8} />
+          </div>
           <h1 className="text-h1 text-white mb-3">
-            Une erreur s'est produite.
+            Quelque chose s'est mal passé.
           </h1>
-          <p className="text-body text-text-muted mb-8">
-            Réessaie dans un instant — si le problème persiste, contacte-nous.
+          <p className="text-body text-text-muted mb-8 leading-relaxed">
+            On n'arrive pas à charger cette publication pour l'instant. Réessaie
+            dans un instant — si le problème persiste, écris-nous.
           </p>
           {viewer ? (
-            <Link href="/app" className="btn-primary">
+            <Link href="/app" className="btn-primary inline-flex items-center gap-2">
               <ArrowLeft className="w-4 h-4" />
               Retour au fil
             </Link>
           ) : (
-            <Link href="/" className="btn-outline">
+            <Link href="/" className="btn-outline inline-flex items-center gap-2">
+              <ArrowLeft className="w-4 h-4" />
               Retour à l'accueil
             </Link>
           )}

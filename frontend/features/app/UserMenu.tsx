@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut } from "lucide-react";
 
-import { avatarGradient, initials } from "@/lib/utils/avatar";
+import { Avatar } from "@/components/ui/Avatar";
 import type { Profile } from "@/types/api";
 
 type Props = {
@@ -48,13 +48,7 @@ export function UserMenu({ profile, onLogout, signingOut }: Props) {
         aria-expanded={open}
         className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-white/5 transition-colors"
       >
-        <span
-          aria-hidden
-          className="h-10 w-10 shrink-0 rounded-full text-sm flex items-center justify-center font-bold"
-          style={{ background: avatarGradient(profile.id) }}
-        >
-          {initials(profile.full_name)}
-        </span>
+        <Avatar profile={profile} size={40} textClassName="text-sm" />
         <div className="min-w-0 flex-1 text-left">
           <div className="text-sm font-semibold text-white truncate">
             {profile.full_name}

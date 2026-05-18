@@ -5,8 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { Send, Trash2, MessageSquare } from "lucide-react";
 
+import { Avatar } from "@/components/ui/Avatar";
 import { api, ApiError } from "@/lib/api/client";
-import { avatarGradient, initials } from "@/lib/utils/avatar";
 import type { Comment, Page, Profile } from "@/types/api";
 
 type Props = {
@@ -80,13 +80,9 @@ export function CommentsThread({ postId, initial, viewer, onCountChange }: Props
         onSubmit={onSubmit}
         className="flex items-start gap-3 pb-5 mb-5 border-b border-white/5"
       >
-        <span
-          aria-hidden
-          className="hidden sm:inline-flex h-9 w-9 shrink-0 rounded-full items-center justify-center font-bold text-white text-sm"
-          style={{ background: avatarGradient(viewer.id) }}
-        >
-          {initials(viewer.full_name)}
-        </span>
+        <div className="hidden sm:block">
+          <Avatar profile={viewer} size={36} textClassName="text-sm" />
+        </div>
         <div className="flex-1">
           <textarea
             value={body}
@@ -134,13 +130,7 @@ export function CommentsThread({ postId, initial, viewer, onCountChange }: Props
                 transition={{ duration: 0.2 }}
                 className="flex items-start gap-3"
               >
-                <span
-                  aria-hidden
-                  className="h-9 w-9 shrink-0 rounded-full text-xs flex items-center justify-center font-bold text-white"
-                  style={{ background: avatarGradient(c.author.id) }}
-                >
-                  {initials(c.author.full_name)}
-                </span>
+                <Avatar profile={c.author} size={36} textClassName="text-xs" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">

@@ -42,6 +42,18 @@ async function fetchPostAndComments(id: string): Promise<{
   }
 }
 
+// Fallback OG image — per-post images land in 1.5.G (image attachments).
+// The logo is a 1600x522 wordmark; rendering it inside the 1200x630 OG slot
+// means the social preview will letterbox the wordmark on a dark band. That
+// reads cleanly enough as a brand stamp; once posts carry their own images
+// (1.5.G), `openGraph.images` flips to the post attachment.
+const OG_FALLBACK_IMAGE = {
+  url: "/logo.png",
+  width: 1200,
+  height: 630,
+  alt: "Pedagog'IA — L'assistant IA de l'enseignant tunisien.",
+};
+
 export async function generateMetadata({ params }: RouteParams): Promise<Metadata> {
   const { id } = params;
   try {
@@ -58,11 +70,13 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
         authors: [post.author.full_name],
         siteName: "Pedagog'IA",
         locale: "fr_TN",
+        images: [OG_FALLBACK_IMAGE],
       },
       twitter: {
-        card: "summary",
+        card: "summary_large_image",
         title,
         description,
+        images: [OG_FALLBACK_IMAGE.url],
       },
     };
   } catch {
@@ -70,6 +84,19 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
     return {
       title: "Publication — Pedagog'IA",
       description: "L'assistant IA de l'enseignant tunisien.",
+      openGraph: {
+        title: "Publication — Pedagog'IA",
+        description: "L'assistant IA de l'enseignant tunisien.",
+        siteName: "Pedagog'IA",
+        locale: "fr_TN",
+        images: [OG_FALLBACK_IMAGE],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "Publication — Pedagog'IA",
+        description: "L'assistant IA de l'enseignant tunisien.",
+        images: [OG_FALLBACK_IMAGE.url],
+      },
     };
   }
 }

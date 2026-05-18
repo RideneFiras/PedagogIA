@@ -26,6 +26,8 @@ type Props = {
   initialFeed: Page<Post>;
   reference: ReferenceData;
   viewerFirstName: string;
+  viewerFullName: string;
+  viewerAvatarUrl: string | null;
   viewerId: string;
 };
 
@@ -53,6 +55,8 @@ export function FeedPage({
   initialFeed,
   reference,
   viewerFirstName,
+  viewerFullName,
+  viewerAvatarUrl,
   viewerId,
 }: Props) {
   // viewerFirstName is no longer rendered as an inline greeting (FINDINGS §4
@@ -247,7 +251,12 @@ export function FeedPage({
   return (
     <div className="space-y-4 lg:space-y-5">
       {/* 0. First-run welcome card — dismissable, localStorage-gated, feed only. */}
-      <WelcomeCard firstName={viewerFirstName} fullName={viewerFirstName} />
+      <WelcomeCard
+        firstName={viewerFirstName}
+        fullName={viewerFullName}
+        viewerId={viewerId}
+        avatarUrl={viewerAvatarUrl}
+      />
 
       {/* 1. Composer — top-of-feed entry. Sibling posts agent owns the visual. */}
       <ComposeForm reference={reference} onPostCreated={onPostCreated} />

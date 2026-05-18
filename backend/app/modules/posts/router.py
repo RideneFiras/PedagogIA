@@ -1,11 +1,12 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import CurrentUser, get_db, require_user
 from app.core.pagination import Page
+from app.core.rate_limit import limiter, user_key
 from app.core.security import bearer, require_user as require_user_dep
 from app.modules.posts import service
 from app.modules.posts.schemas import FeedFilters, PostCreate, PostOut, PostUpdate
@@ -30,7 +31,9 @@ async def optional_user(
 
 
 @router.get("", response_model=Page[PostOut])
+@limiter.limit("60/minute")
 async def list_feed(
+    request: Request,
     subject: str | None = None,
     level: str | None = None,
     region: str | None = None,
@@ -54,7 +57,9 @@ async def list_feed(
 
 
 @router.post("", response_model=PostOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/minute", key_func=user_key)
 async def create_post(
+    request: Request,
     payload: PostCreate,
     user: CurrentUser = Depends(require_user),
     db: AsyncSession = Depends(get_db),
@@ -63,7 +68,9 @@ async def create_post(
 
 
 @router.get("/{post_id}", response_model=PostOut)
+@limiter.limit("120/minute")
 async def read_post(
+    request: Request,
     post_id: uuid.UUID,
     viewer: CurrentUser | None = Depends(optional_user),
     db: AsyncSession = Depends(get_db),

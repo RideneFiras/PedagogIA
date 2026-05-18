@@ -4,16 +4,19 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
 } from "react";
-import { Send, Pencil, Sparkles, ImagePlus, X } from "lucide-react";
+import { Send, Pencil, Sparkles, X } from "lucide-react";
 
+import { ImageUpload, type UploadedImage } from "@/components/ui/ImageUpload";
 import { Select } from "@/components/ui/Select";
 import { FormSummary } from "@/components/ui/FieldError";
 import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { api, ApiError } from "@/lib/api/client";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { Post, ReferenceData } from "@/types/api";
 
 type Props = {
@@ -34,11 +37,34 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
   const [body, setBody] = useState("");
   const [subject, setSubject] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
+  const [images, setImages] = useState<UploadedImage[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  // Stable draft id per composer session — folder name in the storage bucket.
+  // Reset alongside the rest of the form after a successful publish.
+  const [draftId, setDraftId] = useState<string>(() => makeDraftId());
   const [submitting, setSubmitting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
 
   const errors = useFieldErrors<FormErrors>();
+
+  // Resolve the current user id once — needed for the storage path RLS check.
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = supabaseBrowser();
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      setUserId(data.user?.id ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const uploading = useMemo(
+    () => images.some((img) => !img.url),
+    [images],
+  );
 
   // Auto-grow textarea by syncing height to scrollHeight on each change.
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -57,6 +83,8 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
     setBody("");
     setSubject(null);
     setLevel(null);
+    setImages([]);
+    setDraftId(makeDraftId());
     setExpanded(false);
     errors.clearAll();
   };
@@ -88,6 +116,14 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
       return;
     }
 
+    if (uploading) {
+      errors.setError(
+        "submit",
+        "Patiente le temps que les images finissent de se téléverser.",
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const post = await api<Post>("/posts", {
@@ -98,6 +134,7 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
           body: body.trim(),
           subject: subject || null,
           level: level || null,
+          attachment_urls: images.map((i) => i.url).filter(Boolean),
         },
       });
       onPostCreated(post);
@@ -223,6 +260,16 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
                   />
                 </div>
 
+                {userId && (
+                  <ImageUpload
+                    userId={userId}
+                    postDraftId={draftId}
+                    maxImages={4}
+                    images={images}
+                    onChange={setImages}
+                  />
+                )}
+
                 {errors.hasErrors && errors.summary.length > 0 && (
                   <FormSummary errors={errors.summary} />
                 )}
@@ -237,15 +284,6 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
                       <Sparkles className="w-4 h-4" />
                       <span>Créer avec l'IA — bientôt</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled
-                      title="Bientôt — l'envoi d'images arrive"
-                      className="btn-outline text-sm py-2 px-4 opacity-60 cursor-not-allowed"
-                    >
-                      <ImagePlus className="w-4 h-4" />
-                      <span>Image (bientôt)</span>
-                    </button>
                   </div>
                   <div className="flex items-center gap-2 ml-auto">
                     <button
@@ -257,11 +295,15 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
                     </button>
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || uploading}
                       className="btn-primary text-sm py-2.5 px-5"
                     >
                       <Send className="w-4 h-4" />
-                      {submitting ? "Publication…" : "Publier"}
+                      {submitting
+                        ? "Publication…"
+                        : uploading
+                          ? "Téléversement…"
+                          : "Publier"}
                     </button>
                   </div>
                 </div>
@@ -274,6 +316,13 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
       <AiTeaseModal open={aiOpen} onClose={() => setAiOpen(false)} />
     </>
   );
+}
+
+function makeDraftId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

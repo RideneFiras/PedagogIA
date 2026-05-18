@@ -22,3 +22,4 @@ Records a teacher's "validation" of a post. One like per user per post.
 - `service.toggle` does a SELECT then INSERT-or-DELETE in the same session — there's a TOCTOU window. RLS at the DB level enforces ownership; the UNIQUE constraint prevents duplicates. For now acceptable.
 - The endpoint is `/posts/{post_id}/like` (singular, not `/likes`) — composed inside the post resource.
 - Backend returns the **fresh likes_count** so the frontend can reconcile its optimistic update.
+- Rate-limited via slowapi (see backend/app/main.py for limits).

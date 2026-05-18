@@ -25,6 +25,8 @@ export default async function Feed() {
         initialFeed={feed}
         reference={reference}
         viewerFirstName={firstName}
+        viewerFullName={profile.full_name}
+        viewerAvatarUrl={profile.avatar_url}
         viewerId={profile.id}
       />
     </Suspense>

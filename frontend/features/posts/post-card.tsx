@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -15,9 +16,9 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { Avatar } from "@/components/ui/Avatar";
 import { api } from "@/lib/api/client";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { avatarGradient, initials } from "@/lib/utils/avatar";
 import type { Post } from "@/types/api";
 
 import { ShareButton } from "@/features/posts/share-button";
@@ -124,13 +125,7 @@ export function PostCard({
           href={`/app/profile/${post.author.id}`}
           className="flex items-center gap-3 min-w-0 group/author"
         >
-          <span
-            aria-hidden
-            className="avatar h-10 w-10 shrink-0 text-sm"
-            style={{ background: avatarGradient(post.author.id) }}
-          >
-            {initials(post.author.full_name)}
-          </span>
+          <Avatar profile={post.author} size={40} textClassName="text-sm" />
           <div className="min-w-0">
             <div className="text-sm font-semibold text-white truncate group-hover/author:text-primary transition-colors">
               {post.author.full_name}
@@ -168,6 +163,10 @@ export function PostCard({
         <p className="text-text leading-relaxed whitespace-pre-wrap mb-4 line-clamp-4">
           {post.body}
         </p>
+
+        {post.attachments && post.attachments.length > 0 && (
+          <AttachmentThumbs attachments={post.attachments} />
+        )}
 
         {(subjectLabel || levelLabel || regionLabel) && (
           <div className="flex flex-wrap gap-2 mb-4">
@@ -324,6 +323,72 @@ function PostMenu({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <AttachmentThumbs> — feed-card thumbnail layout for post attachments.
+ *
+ * Layout rules (Phase 1.5.G):
+ *   - 1 image  → full-width, capped at 400 px tall, object-cover.
+ *   - 2+ images → 2-column grid showing the first 2; a "+N" overlay sits over
+ *     the second tile when the total is greater than 2. The full carousel
+ *     lives on the detail page.
+ *
+ * Wrapped in a `<span>` rather than a `<Link>` because the parent `<Link>`
+ * already covers this clickable area — nested anchors are invalid markup.
+ * ────────────────────────────────────────────────────────────────────────── */
+function AttachmentThumbs({
+  attachments,
+}: {
+  attachments: NonNullable<Post["attachments"]>;
+}) {
+  if (attachments.length === 0) return null;
+
+  if (attachments.length === 1) {
+    const a = attachments[0];
+    return (
+      <div className="mb-4 overflow-hidden rounded-xl border border-white/5 bg-surface-2">
+        <Image
+          src={a.url}
+          alt=""
+          width={1200}
+          height={800}
+          sizes="(max-width: 768px) 100vw, 720px"
+          className="w-full h-auto max-h-[400px] object-cover"
+        />
+      </div>
+    );
+  }
+
+  const visible = attachments.slice(0, 2);
+  const remaining = attachments.length - 2;
+
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-1 overflow-hidden rounded-xl border border-white/5 bg-surface-2">
+      {visible.map((a, i) => (
+        <div
+          key={a.id}
+          className="relative aspect-square bg-surface-2"
+        >
+          <Image
+            src={a.url}
+            alt=""
+            fill
+            sizes="(max-width: 768px) 50vw, 360px"
+            className="object-cover"
+          />
+          {i === 1 && remaining > 0 && (
+            <span
+              aria-hidden
+              className="absolute inset-0 flex items-center justify-center bg-black/55 text-white text-h2 font-semibold"
+            >
+              +{remaining}
+            </span>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

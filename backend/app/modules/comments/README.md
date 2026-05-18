@@ -24,3 +24,4 @@ Threaded discussion under a post. Flat (no replies-to-replies) by design — sin
 - `service.list_for_post` currently does the count via a second query — fold into the main statement if hot.
 - Body capped at 2000 chars at both the Pydantic and DB-CHECK layers.
 - DELETE responds 204, not the deleted resource — frontend should remove from list locally.
+- Rate-limited via slowapi (see backend/app/main.py for limits).

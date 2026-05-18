@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { X, PenLine, Filter } from "lucide-react";
 
-import { avatarGradient, initials } from "@/lib/utils/avatar";
+import { Avatar } from "@/components/ui/Avatar";
 
 const STORAGE_KEY = "pedagogia.welcome.dismissed";
 
@@ -11,6 +11,10 @@ type Props = {
   firstName: string;
   /** Used for the avatar gradient seed + initials fallback. */
   fullName: string;
+  /** Viewer id — seeds the gradient when avatarUrl is null. */
+  viewerId: string;
+  /** Uploaded photo URL if available — overrides the gradient. */
+  avatarUrl: string | null;
 };
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -25,7 +29,7 @@ type Props = {
  * appears slightly after first paint for new users — acceptable for a once-only
  * surface, and avoids layout shift inside the feed.
  * ────────────────────────────────────────────────────────────────────────── */
-export function WelcomeCard({ firstName, fullName }: Props) {
+export function WelcomeCard({ firstName, fullName, viewerId, avatarUrl }: Props) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -49,8 +53,6 @@ export function WelcomeCard({ firstName, fullName }: Props) {
   if (!visible) return null;
 
   const greetingName = firstName.trim() || "à toi";
-  const avatarSeed = fullName || firstName || "Pedagogia";
-  const avatarInitials = initials(fullName || firstName || "?");
 
   return (
     <section
@@ -67,13 +69,15 @@ export function WelcomeCard({ firstName, fullName }: Props) {
       </button>
 
       <div className="flex items-start gap-3 mb-3">
-        <div
-          className="avatar w-11 h-11 text-sm shrink-0"
-          style={{ background: avatarGradient(avatarSeed) }}
-          aria-hidden="true"
-        >
-          {avatarInitials}
-        </div>
+        <Avatar
+          profile={{
+            id: viewerId,
+            full_name: fullName || firstName || "?",
+            avatar_url: avatarUrl,
+          }}
+          size={44}
+          textClassName="text-sm"
+        />
         <div className="min-w-0">
           <h2 id="welcome-card-title" className="text-h2 text-white">
             Bienvenue {greetingName}.

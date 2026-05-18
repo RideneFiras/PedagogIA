@@ -11,7 +11,8 @@ import {
   UserPlus,
 } from "lucide-react";
 
-import { avatarGradient, initials } from "@/lib/utils/avatar";
+import { Avatar } from "@/components/ui/Avatar";
+import { avatarGradient } from "@/lib/utils/avatar";
 import type { Post, Profile, ReferenceData } from "@/types/api";
 
 import { PostCard } from "@/features/posts/post-card";
@@ -152,15 +153,25 @@ export function ProfileView({
             <div className="flex items-end justify-between gap-3 flex-wrap">
               <div className="flex items-end gap-4 min-w-0">
                 {/* Avatar — 80px mobile, 96px desktop. 4px bg-coloured ring carves
-                    a clean shape against the banner. Phase 1.5.B drops the real
-                    photo here; the gradient + initials stays as fallback. */}
-                <span
-                  aria-label={profile.full_name}
-                  className="avatar h-20 w-20 sm:h-24 sm:w-24 text-2xl sm:text-3xl ring-4 ring-bg shrink-0"
-                  style={{ background: avatarGradient(profile.id) }}
-                >
-                  {initials(profile.full_name)}
-                </span>
+                    a clean shape against the banner. <Avatar> prefers the
+                    uploaded photo and falls back to gradient + initials when
+                    avatar_url is null (Phase 1.5.B). */}
+                <div className="ring-4 ring-bg rounded-full shrink-0 sm:hidden">
+                  <Avatar
+                    profile={profile}
+                    size={80}
+                    textClassName="text-2xl"
+                    ariaHidden={false}
+                  />
+                </div>
+                <div className="ring-4 ring-bg rounded-full shrink-0 hidden sm:block">
+                  <Avatar
+                    profile={profile}
+                    size={96}
+                    textClassName="text-3xl"
+                    ariaHidden={false}
+                  />
+                </div>
                 <div className="min-w-0 pb-1">
                   <h1 className="text-h1 text-white truncate">
                     {profile.full_name}

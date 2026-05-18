@@ -5,8 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Page
 from app.modules.posts import repository
-from app.modules.posts.models import Post
+from app.modules.posts.models import Post, PostAttachment
 from app.modules.posts.schemas import (
+    AttachmentOut,
     AuthorMini,
     FeedFilters,
     PostCreate,
@@ -18,6 +19,7 @@ from app.modules.profiles import repository as profiles_repo
 
 def _to_out(row: dict) -> PostOut:
     post: Post = row["post"]
+    attachments = [AttachmentOut.model_validate(a) for a in (post.attachments or [])]
     return PostOut(
         id=post.id,
         title=post.title,
@@ -30,6 +32,7 @@ def _to_out(row: dict) -> PostOut:
         likes_count=row["likes_count"],
         comments_count=row["comments_count"],
         liked_by_me=row["liked_by_me"],
+        attachments=attachments,
     )
 
 
@@ -38,6 +41,12 @@ async def get_or_404(db: AsyncSession, post_id: uuid.UUID) -> Post:
     if post is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
     return post
+
+
+def _attachments_from_urls(urls: list[str]) -> list[PostAttachment]:
+    return [
+        PostAttachment(url=url, position=i) for i, url in enumerate(urls)
+    ]
 
 
 async def create(db: AsyncSession, author_id: uuid.UUID, payload: PostCreate) -> PostOut:
@@ -55,6 +64,8 @@ async def create(db: AsyncSession, author_id: uuid.UUID, payload: PostCreate) ->
         subject=payload.subject,
         level=payload.level,
     )
+    if payload.attachment_urls:
+        post.attachments = _attachments_from_urls(payload.attachment_urls)
     post = await repository.create(db, post)
     post.author = author
     row = await repository.hydrate_one(db, post, viewer_id=author_id)
@@ -71,8 +82,15 @@ async def update_own(
     if post.author_id != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your post")
     data = payload.model_dump(exclude_unset=True)
+    # Attachments are managed by replacement, not by setattr — pop before the loop.
+    new_attachment_urls = data.pop("attachment_urls", None)
     for field, value in data.items():
         setattr(post, field, value)
+    if new_attachment_urls is not None:
+        # Wipe + recreate is the simplest atomic semantics; cascade="all,
+        # delete-orphan" on Post.attachments handles the deletes when we
+        # reassign the collection.
+        post.attachments = _attachments_from_urls(new_attachment_urls)
     post = await repository.save(db, post)
     row = await repository.hydrate_one(db, post, viewer_id=user_id)
     return _to_out(row)
