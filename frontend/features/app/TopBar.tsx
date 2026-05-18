@@ -107,17 +107,14 @@ export function TopBar() {
           )}
           <Link
             href="/app"
-            className={`inline-flex items-center ${deep ? "px-1" : "px-2"}`}
+            className={`inline-flex items-center gap-2 ${deep ? "px-1" : "px-2"}`}
             aria-label="Pedagog'IA — accueil"
           >
-            <Image
-              src="/logo.png"
-              alt="Pedagog'IA"
-              width={1600}
-              height={522}
-              className="h-7 w-auto"
-              priority
-            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon.svg" alt="" width={28} height={28} className="h-7 w-7 shrink-0" />
+            <span className="font-display font-bold text-white text-[15px] tracking-tight">
+              Pedagog<span className="text-primary">&apos;IA</span>
+            </span>
           </Link>
         </div>
         <div className="flex items-center gap-1 -mr-1">

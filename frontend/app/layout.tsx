@@ -34,9 +34,9 @@ export const metadata: Metadata = {
     "Pedagog'IA",
   ],
   icons: {
-    icon: "/logo.png",
-    shortcut: "/logo.png",
-    apple: "/logo.png",
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
   },
   // Next.js auto-discovers app/manifest.ts at /manifest.webmanifest, but
   // we set it explicitly so the <link rel="manifest"> tag is wired into

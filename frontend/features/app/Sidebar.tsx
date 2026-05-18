@@ -43,17 +43,17 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
       className="hidden lg:flex w-[260px] shrink-0 flex-col border-r border-border bg-bg/60 backdrop-blur-sm sticky top-0 h-screen"
       aria-label="Navigation principale"
     >
-      {/* Logo — full opacity, generous padding (fixes FINDINGS §4: previous opacity made it look broken) */}
+      {/* Brand mark — square icon + wordmark side-by-side. The original
+          logo.png is a 1600×522 horizontal wordmark that squished badly
+          when forced into the narrow sidebar slot; the new icon.svg is
+          a purpose-built square brand mark. */}
       <div className="px-5 py-5 border-b border-border">
-        <Link href="/app" className="inline-flex items-center" aria-label="Pedagog'IA — accueil">
-          <Image
-            src="/logo.png"
-            alt="Pedagog'IA"
-            width={1600}
-            height={522}
-            className="h-9 w-auto"
-            priority
-          />
+        <Link href="/app" className="inline-flex items-center gap-2.5" aria-label="Pedagog'IA — accueil">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.svg" alt="" width={32} height={32} className="h-8 w-8 shrink-0" />
+          <span className="font-display font-bold text-white text-[17px] tracking-tight">
+            Pedagog<span className="text-primary">&apos;IA</span>
+          </span>
         </Link>
       </div>
 
