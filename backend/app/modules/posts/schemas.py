@@ -52,6 +52,9 @@ def _validate_attachment_urls(urls: list[str]) -> list[str]:
 
 class PostCreate(PostBase):
     attachment_urls: list[str] = Field(default_factory=list)
+    # Phase 1.5.J — opt-in draft creation. Default False keeps the public-by-
+    # default behaviour the social MVP shipped with.
+    is_draft: bool = False
 
     @field_validator("attachment_urls")
     @classmethod
@@ -66,6 +69,9 @@ class PostUpdate(BaseModel):
     level: str | None = Field(default=None, max_length=40)
     # `None` means "leave attachments alone"; an empty list means "remove all".
     attachment_urls: list[str] | None = None
+    # `None` means "leave draft status alone"; `False` publishes a draft;
+    # `True` reverts a published post to draft (allowed for the owner).
+    is_draft: bool | None = None
 
     @field_validator("attachment_urls")
     @classmethod
@@ -101,6 +107,8 @@ class PostOut(PostBase):
     comments_count: int
     liked_by_me: bool
     attachments: list[AttachmentOut] = Field(default_factory=list)
+    is_draft: bool = False
+    published_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

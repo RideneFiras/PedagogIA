@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  BookmarkPlus,
   BookOpen,
   Bookmark,
   GraduationCap,
@@ -119,6 +120,15 @@ export function PostCard({
 
   return (
     <article className="card card-interactive p-5 md:p-6 relative">
+      {/* Defensive draft badge — drafts are filtered out of the public feed
+          backend-side, but if a draft ever surfaces here we want it labelled
+          rather than blending in with public posts. */}
+      {post.is_draft && (
+        <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-primary/15 text-primary text-[11px] uppercase tracking-wider px-2 py-0.5 font-semibold">
+          <BookmarkPlus className="w-3 h-3" aria-hidden="true" />
+          Brouillon
+        </div>
+      )}
       {/* Author + menu */}
       <header className="flex items-start justify-between gap-3 mb-4">
         <Link

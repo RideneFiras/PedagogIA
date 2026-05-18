@@ -7,18 +7,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
+  BookmarkPlus,
   BookOpen,
   Bookmark,
   GraduationCap,
   Heart,
   MessageSquare,
   Search,
+  Send,
   X,
 } from "lucide-react";
 
 import { Avatar } from "@/components/ui/Avatar";
 import { GoogleButton } from "@/features/auth/google-button";
-import { api } from "@/lib/api/client";
+import { api, ApiError } from "@/lib/api/client";
 import type { Comment, Page, Post, Profile, ReferenceData } from "@/types/api";
 
 import { CommentsThread } from "@/features/comments/comments-thread";
@@ -37,7 +39,15 @@ const OVERLAY_DISMISSED_KEY = "pedagogia.signup-overlay.dismissed";
 export function PostDetail({ initialPost, initialComments, reference, viewer }: Props) {
   const [post, setPost] = useState<Post>(initialPost);
   const [busy, setBusy] = useState(false);
+  // Author-side state for publishing a draft from the detail page. Kept
+  // separate from `busy` (which gates the like button) so the two buttons
+  // can be spinning independently if the user is impatient.
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const isAnon = viewer === null;
+  // RLS guarantees a non-author never sees a draft — but the local check
+  // keeps the banner / publish button tied to ownership, not just the flag.
+  const isOwnDraft = post.is_draft && viewer?.id === post.author.id;
   // Path used as the OAuth `next` so anon viewers land back on this post
   // after sign-in (not the default `/app` feed). Stable across renders.
   const postPath = `/app/posts/${post.id}`;
@@ -141,6 +151,26 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
     setPost((p) => ({ ...p, comments_count: count }));
   };
 
+  const publishDraft = async () => {
+    if (publishing) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      const updated = await api<Post>(`/posts/${post.id}`, {
+        method: "PATCH",
+        auth: true,
+        body: { is_draft: false },
+      });
+      setPost(updated);
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Publication impossible. Réessaie.";
+      setPublishError(message);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-bg">
       <SlimTopBar viewer={viewer} signInNext={postPath} />
@@ -155,6 +185,47 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
               <ArrowLeft className="w-4 h-4" />
               Retour au fil
             </Link>
+          )}
+
+          {isOwnDraft && (
+            <section
+              aria-label="Brouillon"
+              className="mb-4 card p-4 md:p-5 border border-primary/30 bg-primary/5"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                  <div
+                    aria-hidden
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/15 text-primary shrink-0"
+                  >
+                    <BookmarkPlus className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-body font-semibold text-white">
+                      Brouillon — visible uniquement par toi.
+                    </div>
+                    <div className="text-caption text-text-muted mt-0.5">
+                      Publie quand tu es prêt — il apparaîtra dans le fil et
+                      sur ton profil.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={publishDraft}
+                  disabled={publishing}
+                  className="btn-primary text-sm py-2 px-4 sm:shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                  {publishing ? "Publication…" : "Publier"}
+                </button>
+              </div>
+              {publishError && (
+                <p className="field-error mt-3" role="alert" aria-live="polite">
+                  {publishError}
+                </p>
+              )}
+            </section>
           )}
 
           <motion.article

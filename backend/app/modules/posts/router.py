@@ -12,6 +12,10 @@ from app.modules.posts import service
 from app.modules.posts.schemas import FeedFilters, PostCreate, PostOut, PostUpdate
 
 router = APIRouter(prefix="/posts", tags=["posts"])
+# Sibling router for the author-scoped drafts endpoint. Mounted at root in
+# main.py because the URL is `/me/drafts`, not `/posts/me/drafts` — drafts
+# are scoped to the caller, not to a post-id.
+drafts_router = APIRouter(prefix="/me", tags=["posts"])
 
 
 async def optional_user(
@@ -95,3 +99,22 @@ async def delete_post(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     await service.delete_own(db, user.id, post_id)
+
+
+# ---------------------------------------------------------------------------
+# GET /me/drafts — caller-only, no other-user variant. Drafts are strictly
+# private; cross-user access would have to come through a future moderation
+# tool and would still need an explicit policy.
+# ---------------------------------------------------------------------------
+@drafts_router.get("/drafts", response_model=Page[PostOut])
+@limiter.limit("60/minute", key_func=user_key)
+async def list_my_drafts(
+    request: Request,
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    user: CurrentUser = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+) -> Page[PostOut]:
+    return await service.list_my_drafts(
+        db, author_id=user.id, limit=limit, offset=offset
+    )

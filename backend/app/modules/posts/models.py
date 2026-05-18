@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, SmallInteger, String, Text, func
+from sqlalchemy import Boolean, ForeignKey, SmallInteger, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,6 +21,13 @@ class Post(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     subject: Mapped[str | None] = mapped_column(String(80))
     level: Mapped[str | None] = mapped_column(String(40))
+    # Drafts (Phase 1.5.J) — private to the author. The DB-level RLS policy
+    # gates SELECT to `is_draft = false or auth.uid() = author_id`; the
+    # repository also filters explicitly in the feed query (defense in depth).
+    is_draft: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
+    # First-publish moment. Null while the row is a draft. Stays in sync with
+    # the moment is_draft flips True → False (see `service.update_own`).
+    published_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 

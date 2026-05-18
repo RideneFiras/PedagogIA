@@ -11,6 +11,7 @@ import {
   Sparkles,
   HelpCircle,
   UserPlus,
+  BookmarkPlus,
 } from "lucide-react";
 
 import { UserMenu } from "./UserMenu";
@@ -60,7 +61,12 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
           href="/app"
           label="Fil"
           Icon={Newspaper}
-          active={isActive("/app") && !pathname.startsWith("/app/profile") && !pathname.startsWith("/app/help")}
+          active={
+            isActive("/app")
+            && !pathname.startsWith("/app/profile")
+            && !pathname.startsWith("/app/help")
+            && !pathname.startsWith("/app/drafts")
+          }
         />
         <NavLinkStub label="Enseignants" Icon={Users} />
         <NavLinkStub label="Notifs" Icon={Bell} />
@@ -101,6 +107,19 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
           <UserPlus className="w-5 h-5 text-primary" strokeWidth={1.8} aria-hidden="true" />
           <span>Inviter un collègue</span>
         </InviteColleagueButton>
+      </div>
+
+      {/* Brouillons — author-private list (Phase 1.5.J). Sits between the
+          growth lever and the help nav so it reads as a personal-utility
+          item, not a primary navigation slot. Same icon as the composer's
+          "Enregistrer comme brouillon" button for consistency. */}
+      <div className="px-3 pb-2">
+        <NavLink
+          href="/app/drafts"
+          label="Brouillons"
+          Icon={BookmarkPlus}
+          active={pathname === "/app/drafts"}
+        />
       </div>
 
       {/* Secondary nav — pushed near the bottom but above the user pill */}

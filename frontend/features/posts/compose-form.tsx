@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -9,7 +10,7 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
-import { Send, Pencil, Sparkles, X } from "lucide-react";
+import { BookmarkPlus, Check, Send, Pencil, Sparkles, X } from "lucide-react";
 
 import { ImageUpload, type UploadedImage } from "@/components/ui/ImageUpload";
 import { Select } from "@/components/ui/Select";
@@ -43,8 +44,15 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
   // Reset alongside the rest of the form after a successful publish.
   const [draftId, setDraftId] = useState<string>(() => makeDraftId());
   const [submitting, setSubmitting] = useState(false);
+  // "publish" vs "draft" — drives the visible label / disabled state on the
+  // primary CTAs so the user knows WHICH button they hit. Cleared at the end
+  // of the request, regardless of outcome.
+  const [submitMode, setSubmitMode] = useState<"publish" | "draft" | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  // Inline success after "Enregistrer comme brouillon". Auto-clears after ~4s
+  // (the same heuristic the feed's post-published toast uses).
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
   const errors = useFieldErrors<FormErrors>();
 
@@ -78,6 +86,14 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
     if (expanded) autoGrow();
   }, [expanded, body, autoGrow]);
 
+  // Auto-dismiss the "Brouillon enregistré" toast after a few seconds. Reset
+  // on each new save (the timestamp changes), and cleared on unmount.
+  useEffect(() => {
+    if (draftSavedAt === null) return;
+    const t = window.setTimeout(() => setDraftSavedAt(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [draftSavedAt]);
+
   const reset = () => {
     setTitle("");
     setBody("");
@@ -99,10 +115,10 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
     if (errors.errors.body) errors.clear("body");
   };
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (isDraft: boolean) => {
     if (submitting) return;
     errors.clearAll();
+    setDraftSavedAt(null);
 
     const next: FormErrors = {};
     if (title.trim().length < 3) {
@@ -125,6 +141,7 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
     }
 
     setSubmitting(true);
+    setSubmitMode(isDraft ? "draft" : "publish");
     try {
       const post = await api<Post>("/posts", {
         method: "POST",
@@ -135,17 +152,34 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
           subject: subject || null,
           level: level || null,
           attachment_urls: images.map((i) => i.url).filter(Boolean),
+          is_draft: isDraft,
         },
       });
-      onPostCreated(post);
-      reset();
+      if (isDraft) {
+        // Drafts don't belong in the feed — keep the composer collapsed but
+        // surface the saved-state inline so the user knows it landed.
+        reset();
+        setDraftSavedAt(Date.now());
+      } else {
+        onPostCreated(post);
+        reset();
+      }
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : "Une erreur est survenue. Réessaie.";
       errors.setError("submit", message);
     } finally {
       setSubmitting(false);
+      setSubmitMode(null);
     }
+  };
+
+  const onSubmit = (e: React.FormEvent) => {
+    // Default form submission (Enter on the title input, primary CTA click)
+    // always publishes — drafts require an explicit click on the dedicated
+    // button below.
+    e.preventDefault();
+    void submit(false);
   };
 
   const subjectOptions = reference.subjects.map((s) => ({
@@ -285,7 +319,7 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
                       <span>Créer avec l'IA — bientôt</span>
                     </button>
                   </div>
-                  <div className="flex items-center gap-2 ml-auto">
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
                     <button
                       type="button"
                       onClick={reset}
@@ -294,12 +328,24 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
                       Annuler
                     </button>
                     <button
+                      type="button"
+                      onClick={() => void submit(true)}
+                      disabled={submitting || uploading}
+                      className="btn-outline text-sm py-2 px-4"
+                      aria-label="Enregistrer comme brouillon"
+                    >
+                      <BookmarkPlus className="w-4 h-4" />
+                      {submitting && submitMode === "draft"
+                        ? "Enregistrement…"
+                        : "Enregistrer comme brouillon"}
+                    </button>
+                    <button
                       type="submit"
                       disabled={submitting || uploading}
                       className="btn-primary text-sm py-2.5 px-5"
                     >
                       <Send className="w-4 h-4" />
-                      {submitting
+                      {submitting && submitMode === "publish"
                         ? "Publication…"
                         : uploading
                           ? "Téléversement…"
@@ -311,6 +357,28 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
             </motion.div>
           )}
         </AnimatePresence>
+        {/* Inline confirmation after "Enregistrer comme brouillon" — collapses
+            back into the card after a few seconds so we don't keep stale
+            success state around. Lives outside the AnimatePresence collapse
+            so it stays visible after `reset()` shrinks the form. */}
+        {draftSavedAt !== null && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 text-primary text-caption px-3 py-2"
+          >
+            <Check className="w-4 h-4" />
+            <span>
+              Brouillon enregistré.{" "}
+              <Link
+                href="/app/drafts"
+                className="underline underline-offset-2 hover:text-white transition-colors"
+              >
+                Voir mes brouillons
+              </Link>
+            </span>
+          </div>
+        )}
       </form>
 
       <AiTeaseModal open={aiOpen} onClose={() => setAiOpen(false)} />

@@ -9,16 +9,17 @@ Routes (mounted at `/posts`):
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/posts` | optional | Paginated feed with filters: `subject`, `level`, `region` (filters by author region), `author_id`, free-text `q` over title+body |
-| POST | `/posts` | required | Create — refuses if caller has no `Profile` (409) |
-| GET | `/posts/{id}` | optional | Single post with counts + `liked_by_me` |
-| PATCH | `/posts/{id}` | required | Update own (403 if other's) |
+| GET | `/posts` | optional | Paginated feed with filters: `subject`, `level`, `region` (filters by author region), `author_id`, free-text `q` over title+body. Drafts are always excluded. |
+| POST | `/posts` | required | Create — refuses if caller has no `Profile` (409). `is_draft=true` saves privately. |
+| GET | `/posts/{id}` | optional | Single post with counts + `liked_by_me`. Non-authors fetching a draft get 404 via RLS. |
+| PATCH | `/posts/{id}` | required | Update own (403 if other's). Flipping `is_draft` true→false sets `published_at` if null. |
 | DELETE | `/posts/{id}` | required | Delete own (cascades likes + comments) |
+| GET | `/me/drafts` | required | Caller's own drafts, newest first. Paged (`limit ≤ 50`). |
 
 Pagination via `?limit=` (≤50) + `?offset=` (≤10_000). Response is `Page[PostOut]` with `total`, `has_more`.
 
 ## Data
-- `models.Post` — `author_id` FK to `profiles(id)`, ON DELETE CASCADE
+- `models.Post` — `author_id` FK to `profiles(id)`, ON DELETE CASCADE. `is_draft: bool` (default false) + `published_at: datetime | None` (set on first publish; stays null while a draft). Partial index `posts_is_draft_idx` on `(is_draft, author_id, created_at desc) where is_draft = true` powers the drafts listing.
 - `models.PostAttachment` — `post_id` FK to `posts(id)` ON DELETE CASCADE, `url` (≤ 500), `position` (smallint). Eager-loaded via `lazy="selectin"`, ordered by `position`.
 - `schemas.PostOut` includes flattened `AuthorMini`, `likes_count`, `comments_count`, `liked_by_me`, plus `attachments: list[AttachmentOut]`
 - `PostCreate.attachment_urls: list[str]` (max **4** entries, each ≤ 500 chars) — uploaded direct-to-Supabase by the frontend, backend just persists the URLs
@@ -39,3 +40,6 @@ Pagination via `?limit=` (≤50) + `?offset=` (≤10_000). Response is `Page[Pos
 - Rate-limited via slowapi (see backend/app/main.py for limits).
 - Attachment URLs are persisted verbatim — there's no backend validation that the URL actually points at the project's Supabase Storage bucket. RLS on the bucket + a public-bucket convention is the trust anchor; the field is constrained on length and count only.
 - `service.update_own` replaces attachments wholesale when `attachment_urls` is provided (cascade="all, delete-orphan" handles row deletion). `None` is the "leave alone" signal — don't conflate with `[]`.
+- **Drafts (Phase 1.5.J)**: the public feed filter in `repository.list_feed` explicitly excludes drafts (`Post.is_draft.is_(False)`) on top of the RLS SELECT policy `is_draft = false or auth.uid() = author_id`. Defense in depth — both layers must hide drafts for the contract to hold. RLS-only would leak the author's own drafts into their feed.
+- **`published_at` lifecycle**: stays `null` while the post is a draft, gets stamped once when `is_draft` flips True → False, and is **not** re-stamped on subsequent drafts/republish cycles. Reads that need "first public moment" should use `published_at ?? created_at` (most existing rows pre-date the column and have `published_at = null`).
+- **`GET /me/drafts` is author-scoped**: it lives under `/me/`, not `/posts/`, because drafts belong to the caller and never to a post id. The `drafts_router` is exported from `router.py` and mounted in `main.py`.

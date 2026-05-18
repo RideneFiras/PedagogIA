@@ -9,6 +9,7 @@ from app.modules.comments.router import router as comments_router
 from app.modules.likes.router import router as likes_router
 from app.modules.meta.router import router as meta_router
 from app.modules.posts.router import router as posts_router
+from app.modules.posts.router import drafts_router as posts_drafts_router
 from app.modules.profiles.router import router as profiles_router
 from app.modules.reference.router import router as reference_router
 
@@ -85,5 +86,6 @@ app.include_router(meta_router)
 app.include_router(reference_router)
 app.include_router(profiles_router)
 app.include_router(posts_router)
+app.include_router(posts_drafts_router)
 app.include_router(likes_router)
 app.include_router(comments_router)

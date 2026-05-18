@@ -49,6 +49,8 @@ export type Post = {
   comments_count: number;
   liked_by_me: boolean;
   attachments: PostAttachment[];
+  is_draft: boolean;
+  published_at: string | null;
   created_at: string;
   updated_at: string;
 };

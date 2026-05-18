@@ -5,7 +5,7 @@ Authenticated app chrome: 3-column desktop layout (sidebar · main · right-rail
 
 ## Public surface
 - `<AppShell profile={Profile}>{children}</AppShell>` — wraps every page inside `app/app/(shell)/`. Consumed only by `app/app/(shell)/layout.tsx`.
-- `<Sidebar />` — desktop left column (≥1024 px). Logo, primary nav, AI placeholder, **Inviter un collègue** (opens the shared `<InviteColleagueButton>` modal — wave-3 growth lever), Aide, user menu.
+- `<Sidebar />` — desktop left column (≥1024 px). Logo, primary nav, AI placeholder, **Inviter un collègue** (opens the shared `<InviteColleagueButton>` modal — wave-3 growth lever), **Brouillons** (link to `/app/drafts` — Phase 1.5.J private drafts list), Aide, user menu.
 - `<TopBar />` — mobile-only sticky header (<1024 px). Logo + disabled notifications bell. No hamburger.
 - `<BottomTabBar />` — mobile-only fixed tab bar (<1024 px). 4 slots: Fil · Enseignants · Notifs · Profil.
 - `<UserMenu />` — sidebar-foot user pill with a click-to-open dropdown containing "Se déconnecter".
@@ -50,7 +50,7 @@ The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-
 - `@/features/auth/signin` for `signOut()`.
 - `@/lib/utils/avatar` for `initials()` + `avatarGradient()`.
 - `@/components/ui/InviteColleagueModal` — `<InviteColleagueButton>` reused as the sidebar "Inviter un collègue" trigger.
-- `lucide-react` icons: `Newspaper`, `Users`, `Bell`, `User`, `Sparkles`, `HelpCircle`, `UserPlus`, `LogOut`, `ChevronDown`.
+- `lucide-react` icons: `Newspaper`, `Users`, `Bell`, `User`, `Sparkles`, `HelpCircle`, `UserPlus`, `BookmarkPlus`, `LogOut`, `ChevronDown`.
 - Typography classes from `globals.css`: `.text-h1` for page titles inside `{children}`.
 
 ## Conventions / gotchas

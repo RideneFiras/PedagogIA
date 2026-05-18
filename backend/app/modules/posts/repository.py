@@ -9,6 +9,7 @@ import uuid
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.modules.comments.models import Comment
 from app.modules.likes.models import Like
@@ -88,8 +89,12 @@ async def list_feed(
         .outerjoin(comments_sq, comments_sq.c.post_id == Post.id)
     )
 
-    # Filters
-    conditions = []
+    # Hide drafts from the public feed. RLS already enforces this at the DB
+    # level (the SELECT policy only exposes drafts to their author), but the
+    # explicit predicate makes intent obvious and avoids returning the
+    # author's own drafts intermixed with the public feed when they're the
+    # viewer.
+    conditions: list[ColumnElement[bool]] = [Post.is_draft.is_(False)]
     if filters.subject:
         conditions.append(Post.subject == filters.subject)
     if filters.level:
@@ -103,8 +108,7 @@ async def list_feed(
         conditions.append(
             or_(func.lower(Post.title).like(pattern), func.lower(Post.body).like(pattern))
         )
-    if conditions:
-        stmt = stmt.where(and_(*conditions))
+    stmt = stmt.where(and_(*conditions))
 
     # Total for pagination
     count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
@@ -133,6 +137,28 @@ async def list_feed(
         )
 
     return items, int(total)
+
+
+async def list_my_drafts(
+    db: AsyncSession,
+    *,
+    author_id: uuid.UUID,
+    limit: int,
+    offset: int,
+) -> tuple[list[Post], int]:
+    """Author's own drafts, newest first. No counts subqueries — drafts have
+    no likes / comments by definition (they were never public)."""
+    base = (
+        select(Post)
+        .options(joinedload(Post.author))
+        .where(Post.author_id == author_id, Post.is_draft.is_(True))
+    )
+    count_stmt = select(func.count()).select_from(base.order_by(None).subquery())
+    total = (await db.execute(count_stmt)).scalar_one()
+
+    stmt = base.order_by(Post.updated_at.desc()).limit(limit).offset(offset)
+    posts = (await db.execute(stmt)).scalars().all()
+    return list(posts), int(total)
 
 
 async def hydrate_one(
