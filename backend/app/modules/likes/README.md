@@ -72,6 +72,7 @@ Records a teacher's reaction to a post. One reaction per (user, post) — switch
 
 ## Dependencies
 - `posts.service.get_or_404` for existence check
+- `notifications.service.create` — side-effect: `service.toggle` fires a `kind='like'` notification to the post author when a reaction is ADDED or SWITCHED (NOT when removed). Reactions beyond plain like all map to `kind='like'` so the dedup window (24h, suppressed in the notifications service) treats kind-switch storms as a single event. The notification call is wrapped in try/except — a notification failure never blocks the like response.
 - Used by: `posts.repository` for the `reactions_summary` + `my_reaction` fields on `PostOut` (single-row trip via `(post_id, kind)` index `likes_post_kind_idx`)
 
 ## Conventions / gotchas

@@ -18,6 +18,7 @@ Threaded discussion under a post. Flat (no replies-to-replies) by design — sin
 ## Dependencies
 - `posts.service.get_or_404` for existence check
 - `profiles.models.Profile` via FK; deletion cascades
+- `notifications.service.create` — side-effect: `service.create` fires a `kind='comment'` notification to the post author on every successful comment. Comments are NEVER deduped (unlike `like`/`follow`) — every comment is its own event. The notification call is wrapped in try/except so a notification failure never blocks the comment response.
 
 ## Conventions / gotchas
 - No edit endpoint yet — only delete. Add `PATCH /comments/{id}` if needed; mirror RLS.

@@ -33,17 +33,23 @@ async def exists(
 
 async def insert_if_missing(
     db: AsyncSession, follower_id: uuid.UUID, followee_id: uuid.UUID
-) -> None:
+) -> bool:
     """Idempotent: if the edge already exists, do nothing.
+
+    Returns True when a new row was inserted, False when the edge already
+    existed (idempotent no-op). Callers use the return value to fire the
+    follow notification only on the actual insert path — re-following inside
+    a session shouldn't re-notify the followee.
 
     We rely on the composite PK uniqueness constraint at the DB level — the
     in-Python `exists` check avoids an `IntegrityError` round trip for the
     common case (re-follow click on an already-followed profile).
     """
     if await exists(db, follower_id, followee_id):
-        return
+        return False
     db.add(Follow(follower_id=follower_id, followee_id=followee_id))
     await db.commit()
+    return True
 
 
 async def delete_if_present(

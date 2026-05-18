@@ -56,7 +56,7 @@ Routes (mounted at `/profiles`):
 ## Conventions / gotchas
 - **Self-follow** is rejected at three layers: a 400 in `service.follow`/`unfollow` (clean error to the client), the DB CHECK `follows_no_self`, and a frontend `<FollowButton>` that renders nothing when `profileId === viewer.id`.
 - **Idempotency** is in-Python (SELECT-then-INSERT/DELETE). The composite PK guarantees uniqueness; we check first only to avoid an `IntegrityError` round trip on the hot "re-follow same profile" path.
-- **No notification side-effects yet.** When 1.5.F lands, that module reads the follow event off this module — see hand-off note in NEXT_STEPS §1.5.F.
+- **Notification side-effect (1.5.F).** `service.follow` fires a `kind='follow'` notification to the followee — but ONLY on the actual insert path. `repository.insert_if_missing` now returns `bool` (True = inserted, False = idempotent no-op); the service notifies only on True. A 24h dedup window in `notifications.service.create` covers follow/unfollow/refollow churn within a single session as a second safeguard. The notification call is wrapped in try/except so it never blocks the follow response.
 - **Counts on `ProfileOut`** are computed by `profiles.repository`, not here. Keeping the count subqueries co-located with the rest of profile reads avoids a second round trip for the public profile view.
 - **No "block" semantics.** Out of scope for v1; revisit alongside moderation tooling.
 - Rate-limited via slowapi (toggle: `30/minute` per-user; lists: `60/minute` per-IP). See `backend/app/main.py`.

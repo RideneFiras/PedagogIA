@@ -38,7 +38,8 @@ The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-
 
 ## Navigation contract
 - Primary nav (sidebar + bottom tab bar) is the SAME 4 items: **Fil** · **Enseignants** · **Notifs** · **Profil**.
-- **Fil**, **Enseignants** (Phase 1.5.E), and **Profil** are live. **Notifs** stays a Phase 1.5 stub — rendered as a disabled button with a "bientôt" pill (sidebar) or muted color (tab bar) — until 1.5.F lands.
+- **Fil**, **Enseignants** (Phase 1.5.E), **Notifs** (Phase 1.5.F — live), and **Profil** are all live.
+- **Notifs** is rendered by `<NotificationsBell>` from `@/features/notifications/NotificationsBell` (sidebar + mobile-tab variants). It polls `/me/notifications/unread-count` every 30s and shows a red dot indicator — never a number, per CLAUDE.md §1 sentence-form rule. The top-bar bell (mobile-only) mirrors the same polling shape inline so a hidden bottom bar doesn't lose the surface. Active state when `pathname.startsWith("/app/notifications")`. The Fil active rule excludes that prefix too.
 - **Enseignants** routes to `/app/enseignants` (the people-finder). Active when `pathname.startsWith("/app/enseignants")`. The Fil active rule excludes that prefix so the two never both highlight.
 - AI placeholder: a disabled **Smart Prep** item in the sidebar only (per FINDINGS §9 / owner direction). Tooltip explains "Bientôt disponible".
 - Aide → `/app/help` (placeholder page). Sidebar only.

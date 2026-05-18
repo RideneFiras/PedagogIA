@@ -112,3 +112,35 @@ export type Reactor = {
   kind: ReactionKind;
   created_at: string;
 };
+
+// Phase 1.5.F — in-app notifications. Mirrors `NotificationKind` Literal +
+// `NotificationOut` Pydantic shapes in
+// `backend/app/modules/notifications/schemas.py`. Keep both in sync.
+//
+// Reactions beyond plain like (1.5.C) all map to `kind: "like"` on the wire
+// for dedup-window simplicity — the frontend renders "X a réagi à ta
+// publication" if the actor's current reaction != 'like', else "X a aimé".
+export type NotificationKind = "like" | "comment" | "follow";
+
+export type PostMini = {
+  id: string;
+  title: string;
+};
+
+export type Notification = {
+  id: string;
+  kind: NotificationKind;
+  created_at: string;
+  read_at: string | null;
+  actor: AuthorMini;
+  // null on `kind: 'follow'` (no post involved) and on any post the backend
+  // could no longer resolve. CASCADE means a deleted post takes the
+  // notification with it, so in practice this is `null` only for follow.
+  post: PostMini | null;
+  // First 80 chars of the comment body, only for `kind: 'comment'`. null
+  // otherwise.
+  comment_excerpt: string | null;
+};
+
+export type UnreadCount = { count: number };
+export type MarkAllReadResponse = { count: number };

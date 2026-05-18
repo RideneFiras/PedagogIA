@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   Newspaper,
   Users,
-  Bell,
   User,
   Sparkles,
   HelpCircle,
@@ -16,6 +15,7 @@ import {
 
 import { UserMenu } from "./UserMenu";
 import { InviteColleagueButton } from "@/components/ui/InviteColleagueModal";
+import { NotificationsBell } from "@/features/notifications/NotificationsBell";
 import type { Profile } from "@/types/api";
 
 type Props = {
@@ -28,7 +28,8 @@ type Props = {
  * Desktop sidebar — ~260 px fixed column. Used only at lg+ (≥1024px).
  *
  * Primary nav mirrors the mobile bottom tab bar (Fil · Enseignants · Notifs · Profil).
- * Enseignants + Notifs are Phase 1.5 stubs with a "bientôt" pill — disabled.
+ * Notifs is now active (Phase 1.5.F) — `<NotificationsBell>` polls the unread
+ * count every 30s and renders a dot indicator (no number — sentence-form rule).
  * The AI item ("Smart Prep") is a placeholder per FINDINGS §9 / owner direction.
  */
 export function Sidebar({ profile, onLogout, signingOut }: Props) {
@@ -67,6 +68,7 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
             && !pathname.startsWith("/app/help")
             && !pathname.startsWith("/app/drafts")
             && !pathname.startsWith("/app/enseignants")
+            && !pathname.startsWith("/app/notifications")
           }
         />
         <NavLink
@@ -75,7 +77,7 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
           Icon={Users}
           active={pathname.startsWith("/app/enseignants")}
         />
-        <NavLinkStub label="Notifs" Icon={Bell} />
+        <NotificationsBell variant="sidebar" />
         <NavLink
           href="/app/profile"
           label="Profil"
@@ -178,26 +180,3 @@ function NavLink({
   );
 }
 
-function NavLinkStub({
-  label,
-  Icon,
-}: {
-  label: string;
-  Icon: typeof Newspaper;
-}) {
-  return (
-    <button
-      type="button"
-      disabled
-      aria-disabled="true"
-      title="Bientôt disponible"
-      className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-text-muted cursor-not-allowed opacity-70"
-    >
-      <Icon className="w-5 h-5" strokeWidth={1.8} />
-      <span>{label}</span>
-      <span className="ml-auto text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/10 text-text-muted">
-        bientôt
-      </span>
-    </button>
-  );
-}

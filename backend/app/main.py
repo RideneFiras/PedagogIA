@@ -12,6 +12,7 @@ from app.modules.likes.router import (
     router as likes_router,
 )
 from app.modules.meta.router import router as meta_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.posts.router import router as posts_router
 from app.modules.posts.router import drafts_router as posts_drafts_router
 from app.modules.profiles.router import router as profiles_router
@@ -26,6 +27,7 @@ from app.modules.reference.router import router as reference_router
 from app.modules.comments.models import Comment  # noqa: F401
 from app.modules.follows.models import Follow  # noqa: F401
 from app.modules.likes.models import Like  # noqa: F401
+from app.modules.notifications.models import Notification  # noqa: F401
 from app.modules.posts.models import Post  # noqa: F401
 from app.modules.profiles.models import Profile  # noqa: F401
 
@@ -96,3 +98,4 @@ app.include_router(likes_router)
 app.include_router(likes_reactors_router)
 app.include_router(comments_router)
 app.include_router(follows_router)
+app.include_router(notifications_router)

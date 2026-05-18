@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from fastapi import HTTPException, status
@@ -6,8 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.pagination import Page
 from app.modules.follows import repository
 from app.modules.follows.schemas import FollowerOut, FollowToggleResponse
+from app.modules.notifications import service as notifications_service
 from app.modules.posts.schemas import AuthorMini
 from app.modules.profiles import service as profiles_service
+
+
+logger = logging.getLogger(__name__)
 
 
 async def _toggle_response(
@@ -44,7 +49,25 @@ async def follow(
     # 404 if the target doesn't exist
     await profiles_service.get_or_404(db, followee_id)
 
-    await repository.insert_if_missing(db, follower_id, followee_id)
+    inserted = await repository.insert_if_missing(db, follower_id, followee_id)
+    # Notify only on the actual insert path — idempotent no-ops shouldn't
+    # re-fire the bell. The 24h dedup window in
+    # `notifications.service.create` covers the follow / unfollow / refollow
+    # case within a single session as a second guarantee.
+    if inserted:
+        try:
+            await notifications_service.create(
+                db,
+                recipient_id=followee_id,
+                actor_id=follower_id,
+                kind="follow",
+            )
+        except Exception:
+            logger.exception(
+                "notification on follow failed (follower=%s followee=%s)",
+                follower_id,
+                followee_id,
+            )
     return await _toggle_response(db, followee_id, following=True)
 
 
