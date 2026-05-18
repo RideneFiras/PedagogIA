@@ -102,7 +102,7 @@ export function MessagesBell({ variant = "sidebar" }: Props) {
       <Link
         href="/app/messages"
         aria-label="Messagerie"
-        className={`relative p-2 transition-colors ${
+        className={`relative inline-flex items-center justify-center w-11 h-11 transition-colors ${
           active ? "text-primary" : "text-text hover:text-white"
         }`}
       >

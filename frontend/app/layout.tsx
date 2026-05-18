@@ -1,6 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Montserrat, Inter } from "next/font/google";
 import "./globals.css";
+
+import { InstallPrompt } from "@/features/pwa/InstallPrompt";
+import { ServiceWorkerRegister } from "@/features/pwa/ServiceWorkerRegister";
 
 const montserrat = Montserrat({
   subsets: ["latin"],
@@ -35,6 +38,22 @@ export const metadata: Metadata = {
     shortcut: "/logo.png",
     apple: "/logo.png",
   },
+  // Next.js auto-discovers app/manifest.ts at /manifest.webmanifest, but
+  // we set it explicitly so the <link rel="manifest"> tag is wired into
+  // <head> on every page (Phase 1.5.K — PWA install).
+  manifest: "/manifest.webmanifest",
+};
+
+/**
+ * Phase 1.5.K — viewport / theme-color. `themeColor` tints the mobile
+ * status bar to match the topbar background (CLAUDE.md §5 brand bg)
+ * once the user installs the PWA. `width=device-width` is the Next
+ * 14 default; we re-declare so the viewport object owns the surface.
+ */
+export const viewport: Viewport = {
+  themeColor: "#162639",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -44,7 +63,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fr" className={`${montserrat.variable} ${inter.variable}`}>
-      <body className="font-sans antialiased bg-bg text-text">{children}</body>
+      <body className="font-sans antialiased bg-bg text-text">
+        {children}
+        {/* Phase 1.5.K — PWA support. Both components self-gate (no SW
+            registration without `serviceWorker` in navigator, no install
+            banner without `beforeinstallprompt` + 2+ sessions). */}
+        <ServiceWorkerRegister />
+        <InstallPrompt />
+      </body>
     </html>
   );
 }

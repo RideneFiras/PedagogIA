@@ -196,7 +196,7 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
 
   return (
     <>
-      <form onSubmit={onSubmit} className="card p-5 md:p-6">
+      <form id="compose-form" onSubmit={onSubmit} className="card p-5 md:p-6">
         <div className="flex items-start gap-3">
           <span
             aria-hidden
@@ -252,6 +252,7 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
               <div className="mt-4 space-y-4">
                 <div>
                   <textarea
+                    id="compose-body"
                     ref={textareaRef}
                     value={body}
                     onChange={onBodyChange}

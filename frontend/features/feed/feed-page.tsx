@@ -29,6 +29,7 @@ import { ActiveFilters } from "@/features/feed/active-filters";
 import { InviteColleagueButton } from "@/components/ui/InviteColleagueModal";
 import { FeedSkeleton } from "@/features/feed/feed-skeleton";
 import { WelcomeCard } from "@/features/feed/welcome-card";
+import { ComposerFab } from "@/features/feed/composer-fab";
 
 type Props = {
   initialFeed: Page<Post>;
@@ -388,6 +389,11 @@ export function FeedPage({
           </>
         )}
       </div>
+
+      {/* Phase 1.5.K — sticky composer entry FAB. Mobile only, appears only
+         once the user has scrolled past the composer card. Tap → smooth-scroll
+         back to it + focus the body textarea. Hidden on desktop. */}
+      <ComposerFab composerId="compose-form" textareaId="compose-body" />
     </div>
   );
 }

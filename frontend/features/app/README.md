@@ -6,7 +6,7 @@ Authenticated app chrome: 3-column desktop layout (sidebar · main · right-rail
 ## Public surface
 - `<AppShell profile={Profile}>{children}</AppShell>` — wraps every page inside `app/app/(shell)/`. Consumed only by `app/app/(shell)/layout.tsx`.
 - `<Sidebar />` — desktop left column (≥1024 px). Logo, primary nav (**Fil · Enseignants · Messagerie · Notifs · Profil**), AI placeholder, **Inviter un collègue** (opens the shared `<InviteColleagueButton>` modal — wave-3 growth lever), **Brouillons** (link to `/app/drafts` — Phase 1.5.J private drafts list), Aide, user menu.
-- `<TopBar />` — mobile-only sticky header (<1024 px). Logo on the left; right cluster = `<MessagesBell variant="topbar">` + notifications bell. No hamburger.
+- `<TopBar />` — mobile-only sticky header (<1024 px). Logo on the left; right cluster = `<MessagesBell variant="topbar">` + notifications bell. No hamburger. On **deep routes** (post detail, profile/[id], profile/edit, messages/[id], drafts, enseignants, notifications) a `ChevronLeft` "Retour" button renders to the left of the logo and triggers `router.back()`. Root routes (Fil, own profile, settings) keep the logo alone. The browser back gesture is NOT intercepted — this is purely an affordance for users who haven't learned the gesture.
 - `<BottomTabBar />` — mobile-only fixed tab bar (<1024 px). **4 slots locked**: Fil · Enseignants · Notifs · Profil. Messages is intentionally NOT here — accessed via the top-bar `<MessagesBell>` on mobile (owner decision: bottom-tab slot count is fixed at 4).
 - `<UserMenu />` — sidebar-foot user pill with a click-to-open dropdown containing "Se déconnecter".
 
@@ -64,5 +64,6 @@ The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-
 - "Se déconnecter" is **inside** the user-menu dropdown, not a standalone button (FINDINGS §4: don't show destructive actions always-visible).
 - Logo uses `priority` and is rendered at full opacity. Previous opacity dimming made it look broken (FINDINGS §4).
 - No hamburger on mobile — primary nav lives in the bottom tab bar. Don't re-add it.
-- No FAB. Composer entry lives inside the feed page (FINDINGS §7 owner decision: 4-slot bar, no center FAB).
+- No FAB **in the shell**. Composer entry lives inside the feed page. Note: Phase 1.5.K adds a `<ComposerFab>` inside `features/feed/` that floats above the bottom tab bar **only on the Fil**, **only on mobile**, **only when the composer card is scrolled out of view** (IntersectionObserver gated). It's not a shell-level FAB and does not contradict the 4-slot bar decision (FINDINGS §7).
+- All TopBar icon buttons (back, bells) are sized 44 × 44 px (`w-11 h-11`) to satisfy the ≥ 44 px tap-target rule (CLAUDE.md §1).
 - Existing page bodies under `(shell)/` are NOT touched by the shell — they render unchanged inside `{children}`.

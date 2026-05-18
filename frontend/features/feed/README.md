@@ -10,6 +10,7 @@ The `/app` page: chronological list of community posts. Top-of-feed composer ent
 - `<ActiveFilters reference filters q onRemove* onClearAll>` — pill strip of currently-applied filters (matière / niveau / région / recherche). Each pill has × remove; trailing "Effacer les filtres" link wipes all. Renders `null` when nothing is active.
 - `<WelcomeCard firstName fullName>` — first-run, single dismissable welcome panel at the top of the feed. Persistence via `localStorage["pedagogia.welcome.dismissed"]`. Renders `null` until a client-side `useEffect` checks the flag (no SSR flash). Feed-only.
 - `<LoadMoreButton loading hasMore onClick>` — pagination CTA (renders `null` when `!hasMore`).
+- `<ComposerFab composerId textareaId>` — Phase 1.5.K mobile-only sticky "+ Composer" floating button (bottom-right, above the bottom tab bar). Mounted by `<FeedPage>` and observes `#compose-form` via IntersectionObserver — only shown when the composer card is OUT of view. Tap → smooth-scroll back to the composer + focus its `#compose-body` textarea after a short delay. Hidden at `lg+`. 56 × 56 button (well above 44 px tap target).
 
 (The `<InviteColleagueButton>` previously hosted here moved to `@/components/ui/InviteColleagueModal` in wave 3 so the sidebar can also open the same modal. The feed empty state imports it from the new location.)
 - Types: `FeedFilters`, `EMPTY_FILTERS`.
@@ -66,9 +67,13 @@ Filters and search live in the URL. Shape:
 - Anon viewers: the backend silently ignores `scope=contacts`, but the toggle still works as a no-op for them — they see the public feed either way.
 - Empty state for an authenticated viewer who follows nobody: `<EmptyContacts>` — illustrates the dead-end with two CTAs ("Découvrir les enseignants" → `/app/enseignants`, "Voir tout le fil" → flips scope back to `all`).
 
+## Phase 1.5.K — mobile polish (live)
+- `<ComposerFab>` — see "Public surface". Mounted unconditionally by `<FeedPage>`; gates itself via IntersectionObserver + `lg:hidden`.
+- The composer container exposes a stable id (`compose-form`) and its body textarea exposes a stable id (`compose-body`). Don't rename these without updating `<ComposerFab>` accordingly.
+
 ## Deferred (Phase 1.5+)
 Captured here so future agents don't re-derive the call:
-- Pull-to-refresh (manual `Rafraîchir` button covers this for now).
+- Pull-to-refresh — considered for 1.5.K and deferred to launch-readiness Stage 9 polish. The manual `Rafraîchir` button covers the gap for now.
 - Sticky "Nouveaux posts" button when fresh content lands.
 - Real-time feed updates.
 - Bookmarks tab (Phase 1.5.H).

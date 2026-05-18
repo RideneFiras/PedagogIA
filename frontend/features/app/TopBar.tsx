@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, ChevronLeft } from "lucide-react";
 
 import { api } from "@/lib/api/client";
 import type { UnreadCount } from "@/types/api";
@@ -26,10 +26,40 @@ import { MessagesBell } from "@/features/messages/MessagesBell";
 
 const POLL_INTERVAL_MS = 30_000;
 
+/**
+ * Phase 1.5.K — "deep route" detection. On these routes we render a
+ * `ChevronLeft` "retour" affordance LEFT of the logo and the logo
+ * becomes a smaller secondary affordance. The native browser back gesture
+ * still works — this is purely a visible affordance for users who haven't
+ * learned the gesture yet. We don't intercept history.
+ *
+ * Root-ish routes (Fil, profil/me, settings hubs, listing pages) keep the
+ * logo alone so the chrome stays calm where there's nothing to go back to.
+ */
+function isDeepRoute(pathname: string): boolean {
+  // Post detail (/app/posts/[id]) — but NOT /app/posts root (doesn't exist).
+  if (/^\/app\/posts\/[^/]+/.test(pathname)) return true;
+  // Other-teacher profiles, not own profile root.
+  if (/^\/app\/profile\/[^/]+/.test(pathname)) return true;
+  // Profile edit is a sub-page of /app/profile.
+  if (pathname.startsWith("/app/profile/edit")) return true;
+  // Single conversation thread.
+  if (/^\/app\/messages\/[^/]+/.test(pathname)) return true;
+  // Drafts list + notifications list + enseignants are reachable from the
+  // bottom tab bar / sidebar — back from there should go to /app, which is
+  // what router.back() does most of the time anyway.
+  if (pathname.startsWith("/app/drafts")) return true;
+  if (pathname.startsWith("/app/enseignants")) return true;
+  if (pathname.startsWith("/app/notifications")) return true;
+  return false;
+}
+
 export function TopBar() {
   const pathname = usePathname();
+  const router = useRouter();
   const active = pathname.startsWith("/app/notifications");
   const [hasUnread, setHasUnread] = useState(false);
+  const deep = isDeepRoute(pathname);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,18 +93,34 @@ export function TopBar() {
       className="lg:hidden fixed top-0 inset-x-0 z-40 bg-bg/90 backdrop-blur-md border-b border-border"
       aria-label="Barre supérieure"
     >
-      <div className="flex items-center justify-between px-4 h-14">
-        <Link href="/app" className="inline-flex items-center" aria-label="Pedagog'IA — accueil">
-          <Image
-            src="/logo.png"
-            alt="Pedagog'IA"
-            width={1600}
-            height={522}
-            className="h-7 w-auto"
-            priority
-          />
-        </Link>
-        <div className="flex items-center gap-1 -mr-2">
+      <div className="flex items-center justify-between px-2 h-14">
+        <div className="flex items-center gap-1 -ml-1">
+          {deep && (
+            <button
+              type="button"
+              onClick={() => router.back()}
+              aria-label="Retour"
+              className="inline-flex items-center justify-center w-11 h-11 text-text hover:text-white transition-colors"
+            >
+              <ChevronLeft className="w-6 h-6" strokeWidth={1.8} />
+            </button>
+          )}
+          <Link
+            href="/app"
+            className={`inline-flex items-center ${deep ? "px-1" : "px-2"}`}
+            aria-label="Pedagog'IA — accueil"
+          >
+            <Image
+              src="/logo.png"
+              alt="Pedagog'IA"
+              width={1600}
+              height={522}
+              className="h-7 w-auto"
+              priority
+            />
+          </Link>
+        </div>
+        <div className="flex items-center gap-1 -mr-1">
           {/* Phase 1.5.I — Messages bell. Bottom-tab bar is locked at
              4 slots, so the messaging surface lives in the top bar on
              mobile. Same polling shape as the notifications bell. */}
@@ -82,7 +128,7 @@ export function TopBar() {
           <Link
             href="/app/notifications"
             aria-label="Notifications"
-            className={`relative p-2 transition-colors ${
+            className={`relative inline-flex items-center justify-center w-11 h-11 transition-colors ${
               active ? "text-primary" : "text-text hover:text-white"
             }`}
           >
