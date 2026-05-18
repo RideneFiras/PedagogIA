@@ -8,10 +8,10 @@ import {
   MapPin,
   MessageCircle,
   Pencil,
-  UserPlus,
 } from "lucide-react";
 
 import { Avatar } from "@/components/ui/Avatar";
+import { FollowButton } from "@/components/ui/FollowButton";
 import { avatarGradient } from "@/lib/utils/avatar";
 import type { Post, Profile, ReferenceData } from "@/types/api";
 
@@ -77,6 +77,16 @@ export function ProfileView({
 }: Props) {
   const [posts, setPosts] = useState<Post[]>(initialPosts);
   const [tab, setTab] = useState<Tab>("publications");
+  // Phase 1.5.E — followers/following counters are surfaced in the stats row
+  // and we want them to react to the FollowButton toggle without a refetch.
+  // Seeded from the server `profile` payload; the toggle's onChange feeds
+  // the followers count back, and following_count is only mutated when the
+  // viewer is looking at their own profile (irrelevant here — the button
+  // hides on own profile).
+  const [followersCount, setFollowersCount] = useState<number>(
+    profile.followers_count ?? 0,
+  );
+  const followingCount = profile.following_count ?? 0;
 
   const isOwn = profile.id === viewer.id;
   const who = firstName(profile.full_name);
@@ -202,16 +212,19 @@ export function ProfileView({
                   </Link>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      disabled
-                      aria-disabled="true"
-                      title="Bientôt disponible"
-                      className="btn-outline text-sm opacity-60 cursor-not-allowed flex-1 sm:flex-none justify-center"
-                    >
-                      <UserPlus size={14} aria-hidden="true" />
-                      Suivre
-                    </button>
+                    {/* Phase 1.5.E — real follow toggle (was a stub). Sized
+                       to align with the existing btn-outline cousin (Message
+                       stub) so the action row reads as a single cluster. */}
+                    <FollowButton
+                      profileId={profile.id}
+                      viewerId={viewer.id}
+                      initialFollowing={profile.following ?? false}
+                      initialFollowersCount={profile.followers_count ?? 0}
+                      onChange={(s) => setFollowersCount(s.followers_count)}
+                      size="md"
+                      className="flex-1 sm:flex-none"
+                    />
+                    {/* Message stays as a stub until 1.5.I lands DMs. */}
                     <button
                       type="button"
                       disabled
@@ -227,29 +240,39 @@ export function ProfileView({
               </div>
             </div>
 
-            {/* Stats row — text-only micro-stats. No follower counts (Phase 1.5). */}
+            {/* Stats row — text-only micro-stats. Phase 1.5.E added clickable
+                follower / following counts. The counts navigate to dedicated
+                routes (Facebook idiom) — keeping the hero compact while
+                surfacing the social graph at a tap-distance. */}
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-text-muted">
               <span>
                 <strong className="text-white font-semibold">{count}</strong>{" "}
                 {count === 1 ? "publication" : "publications"}
               </span>
+              <span aria-hidden className="text-text-muted/50">·</span>
+              <Link
+                href={`/app/profile/${profile.id}/followers`}
+                className="hover:text-white transition-colors"
+              >
+                <strong className="text-white font-semibold">
+                  {followersCount}
+                </strong>{" "}
+                {followersCount === 1 ? "abonné" : "abonnés"}
+              </Link>
+              <span aria-hidden className="text-text-muted/50">·</span>
+              <Link
+                href={`/app/profile/${profile.id}/following`}
+                className="hover:text-white transition-colors"
+              >
+                <strong className="text-white font-semibold">
+                  {followingCount}
+                </strong>{" "}
+                {followingCount === 1 ? "abonnement" : "abonnements"}
+              </Link>
               {joinedLabel && (
                 <>
-                  <span aria-hidden className="text-text-muted/50">
-                    ·
-                  </span>
+                  <span aria-hidden className="text-text-muted/50">·</span>
                   <span>Membre depuis {joinedLabel}</span>
-                </>
-              )}
-              {subjectLabels.length > 0 && (
-                <>
-                  <span aria-hidden className="text-text-muted/50">
-                    ·
-                  </span>
-                  <span>
-                    {subjectLabels.length}{" "}
-                    {subjectLabels.length === 1 ? "matière" : "matières"}
-                  </span>
                 </>
               )}
             </div>

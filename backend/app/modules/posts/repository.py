@@ -151,6 +151,19 @@ async def list_feed(
         conditions.append(
             or_(func.lower(Post.title).like(pattern), func.lower(Post.body).like(pattern))
         )
+    # Phase 1.5.E — scope=contacts filters the feed to authors the viewer
+    # follows. Imported lazily to avoid a posts ↔ follows ↔ profiles cycle at
+    # module load time. Anon viewers (no `viewer_id`) silently ignore the
+    # scope flag — the public feed is still served rather than an empty list.
+    if filters.scope == "contacts" and viewer_id is not None:
+        from app.modules.follows.models import Follow
+
+        following_subq = (
+            select(Follow.followee_id)
+            .where(Follow.follower_id == viewer_id)
+            .subquery()
+        )
+        conditions.append(Post.author_id.in_(select(following_subq.c.followee_id)))
     stmt = stmt.where(and_(*conditions))
 
     # Total for pagination

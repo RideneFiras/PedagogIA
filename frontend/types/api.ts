@@ -28,8 +28,27 @@ export type Profile = {
   levels: string[];
   bio: string | null;
   avatar_url: string | null;
+  // Phase 1.5.E — social-graph counts + viewer flag. Optional / defaulted so
+  // any legacy server response (no follows hydration) still typechecks.
+  followers_count?: number;
+  following_count?: number;
+  following?: boolean;
   created_at: string;
   updated_at: string;
+};
+
+// Phase 1.5.E — POST/DELETE `/profiles/{id}/follow` response shape.
+export type FollowToggleResponse = {
+  following: boolean;
+  followers_count: number;
+  following_count: number;
+};
+
+// Phase 1.5.E — one row in `/profiles/{id}/followers` and `/profiles/{id}/following`.
+// Same shape for both lists; `author` is the counter-party either way.
+export type FollowEdge = {
+  author: AuthorMini;
+  created_at: string;
 };
 
 export type PostAttachment = {

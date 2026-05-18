@@ -9,7 +9,7 @@ Routes (mounted at `/posts`):
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/posts` | optional | Paginated feed with filters: `subject`, `level`, `region` (filters by author region), `author_id`, free-text `q` over title+body. Drafts are always excluded. |
+| GET | `/posts` | optional | Paginated feed with filters: `subject`, `level`, `region` (filters by author region), `author_id`, free-text `q` over title+body, `scope` (`all`/`contacts`). Drafts are always excluded. |
 | POST | `/posts` | required | Create — refuses if caller has no `Profile` (409). `is_draft=true` saves privately. |
 | GET | `/posts/{id}` | optional | Single post with counts + `liked_by_me`. Non-authors fetching a draft get 404 via RLS. |
 | PATCH | `/posts/{id}` | required | Update own (403 if other's). Flipping `is_draft` true→false sets `published_at` if null. |
@@ -34,6 +34,7 @@ Pagination via `?limit=` (≤50) + `?offset=` (≤10_000). Response is `Page[Pos
 
 ## Conventions / gotchas
 - `repository.list_feed` joins **the author's `region`** (not a post column), so `?region=` filters by author location, not post.
+- **`scope=contacts` (Phase 1.5.E)** restricts the feed to posts whose `author_id` is in the viewer's `follows` set. Anon viewers silently fall back to the public feed (no 401). The follow-set is fetched as a subquery on `Follow.follower_id == viewer_id`, indexed by `follows_follower_idx`. The `app.modules.follows.models.Follow` import is lazy inside `repository.list_feed` to avoid a posts ↔ follows ↔ profiles cycle at module load time.
 - `repository.hydrate_one` exists to enrich a single post after create/update — keep it in sync if you add new count fields. As of 1.5.C it also computes `reactions_summary` (per-kind aggregation) and `my_reaction` (viewer's kind) so a freshly-created or freshly-patched post returns the same shape as a feed row.
 - Free-text search uses `lower(title) LIKE` + `lower(body) LIKE` — fine for MVP, swap for FTS later.
 - `optional_user` dependency in `router.py` returns `None` on invalid token so anon callers see public posts without `liked_by_me`.

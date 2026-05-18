@@ -66,9 +66,15 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
             && !pathname.startsWith("/app/profile")
             && !pathname.startsWith("/app/help")
             && !pathname.startsWith("/app/drafts")
+            && !pathname.startsWith("/app/enseignants")
           }
         />
-        <NavLinkStub label="Enseignants" Icon={Users} />
+        <NavLink
+          href="/app/enseignants"
+          label="Enseignants"
+          Icon={Users}
+          active={pathname.startsWith("/app/enseignants")}
+        />
         <NavLinkStub label="Notifs" Icon={Bell} />
         <NavLink
           href="/app/profile"

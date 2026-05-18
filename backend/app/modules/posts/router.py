@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -43,13 +44,26 @@ async def list_feed(
     region: str | None = None,
     author_id: uuid.UUID | None = None,
     q: str | None = Query(default=None, min_length=1, max_length=120),
+    scope: Literal["all", "contacts"] | None = Query(
+        default=None,
+        description=(
+            "Feed scope. 'all' (default) returns the public chronological "
+            "feed. 'contacts' restricts to authors the viewer follows "
+            "(silently ignored for anon viewers)."
+        ),
+    ),
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0, le=10_000),
     viewer: CurrentUser | None = Depends(optional_user),
     db: AsyncSession = Depends(get_db),
 ) -> Page[PostOut]:
     filters = FeedFilters(
-        subject=subject, level=level, region=region, author_id=author_id, q=q
+        subject=subject,
+        level=level,
+        region=region,
+        author_id=author_id,
+        q=q,
+        scope=scope,
     )
     return await service.list_feed(
         db,

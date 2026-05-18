@@ -1,9 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Loader2, SearchX, Sparkles, Heart, MessageSquare } from "lucide-react";
+import {
+  Loader2,
+  SearchX,
+  Sparkles,
+  Heart,
+  MessageSquare,
+  Users,
+} from "lucide-react";
 
 import { api, ApiError } from "@/lib/api/client";
 import type { Page, Post, ReferenceData } from "@/types/api";
@@ -32,6 +40,11 @@ type Props = {
 };
 
 const PAGE_SIZE = 20;
+
+// Phase 1.5.E — feed scope. `all` (default) is the public chronological feed;
+// `contacts` restricts to authors the viewer follows. The scope lives in the
+// URL alongside the other filters so links are shareable.
+type FeedScope = "all" | "contacts";
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * <FeedPage> — `/app` entry.
@@ -85,10 +98,16 @@ export function FeedPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  const initialScope = useMemo<FeedScope>(
+    () => (searchParams.get("scope") === "contacts" ? "contacts" : "all"),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   const [posts, setPosts] = useState<Post[]>(initialFeed.items);
   const [filters, setFilters] = useState<FeedFilters>(initialFilters);
   const [q, setQ] = useState(initialQ);
+  const [scope, setScope] = useState<FeedScope>(initialScope);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -114,7 +133,7 @@ export function FeedPage({
   const fetchSeq = useRef(0);
 
   const buildQs = useCallback(
-    (f: FeedFilters, query: string, offset: number) => {
+    (f: FeedFilters, query: string, s: FeedScope, offset: number) => {
       const qs = new URLSearchParams({
         limit: String(PAGE_SIZE),
         offset: String(offset),
@@ -124,17 +143,18 @@ export function FeedPage({
       if (f.region) qs.set("region", f.region);
       const trimmed = query.trim();
       if (trimmed) qs.set("q", trimmed);
+      if (s === "contacts") qs.set("scope", "contacts");
       return qs;
     },
     [],
   );
 
   const loadFirstPage = useCallback(
-    async (f: FeedFilters, query: string) => {
+    async (f: FeedFilters, query: string, s: FeedScope) => {
       const seq = ++fetchSeq.current;
       setLoading(true);
       setError(null);
-      const qs = buildQs(f, query, 0);
+      const qs = buildQs(f, query, s, 0);
       try {
         const page = await api<Page<Post>>(`/posts?${qs.toString()}`);
         if (seq !== fetchSeq.current) return;
@@ -155,7 +175,7 @@ export function FeedPage({
     setLoadingMore(true);
     setError(null);
     const offset = posts.length;
-    const qs = buildQs(filters, q, offset);
+    const qs = buildQs(filters, q, scope, offset);
     try {
       const page = await api<Page<Post>>(`/posts?${qs.toString()}`);
       if (seq !== fetchSeq.current) return;
@@ -170,17 +190,17 @@ export function FeedPage({
     } finally {
       if (seq === fetchSeq.current) setLoadingMore(false);
     }
-  }, [buildQs, filters, q, posts.length]);
+  }, [buildQs, filters, q, scope, posts.length]);
 
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    loadFirstPage(filters, q);
-  }, [filters, q, loadFirstPage]);
+    loadFirstPage(filters, q, scope);
+  }, [filters, q, scope, loadFirstPage]);
 
-  // Push current filters + query to the URL (replace, not push, so each
+  // Push current filters + query + scope to the URL (replace, not push, so each
   // keystroke doesn't bloat history). Skip the first render — initial values
   // already came from the URL.
   const urlSyncFirstRender = useRef(true);
@@ -195,9 +215,10 @@ export function FeedPage({
     if (filters.region) qs.set("region", filters.region);
     const trimmed = q.trim();
     if (trimmed) qs.set("q", trimmed);
+    if (scope === "contacts") qs.set("scope", "contacts");
     const next = qs.toString() ? `${pathname}?${qs.toString()}` : pathname;
     router.replace(next, { scroll: false });
-  }, [filters, q, pathname, router]);
+  }, [filters, q, scope, pathname, router]);
 
   // Restore state from URL on browser back/forward. `useSearchParams` re-runs
   // on navigation; reconcile only if the URL drifted from local state (avoids
@@ -207,15 +228,19 @@ export function FeedPage({
     const urlLevel = searchParams.get("level") ?? "";
     const urlRegion = searchParams.get("region") ?? "";
     const urlQ = searchParams.get("q") ?? "";
+    const urlScope: FeedScope =
+      searchParams.get("scope") === "contacts" ? "contacts" : "all";
 
     const drift =
       urlSubject !== filters.subject ||
       urlLevel !== filters.level ||
       urlRegion !== filters.region ||
-      urlQ !== q;
+      urlQ !== q ||
+      urlScope !== scope;
     if (!drift) return;
     setFilters({ subject: urlSubject, level: urlLevel, region: urlRegion });
     setQ(urlQ);
+    setScope(urlScope);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -244,9 +269,9 @@ export function FeedPage({
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await loadFirstPage(filters, q);
+    await loadFirstPage(filters, q, scope);
     setRefreshing(false);
-  }, [loadFirstPage, filters, q]);
+  }, [loadFirstPage, filters, q, scope]);
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -260,6 +285,12 @@ export function FeedPage({
 
       {/* 1. Composer — top-of-feed entry. Sibling posts agent owns the visual. */}
       <ComposeForm reference={reference} onPostCreated={onPostCreated} />
+
+      {/* 1b. Phase 1.5.E — feed scope. Two-pill segmented control. Sits ABOVE
+         the search + chip rows because it changes the *universe* of posts
+         being filtered, not the filters themselves. URL is the source of
+         truth — selecting "Mes contacts" appends `?scope=contacts`. */}
+      <ScopeToggle scope={scope} onChange={setScope} />
 
       {/* 2. Search + optional Rafraîchir + Effacer-les-filtres link */}
       <SearchBar
@@ -318,6 +349,8 @@ export function FeedPage({
             <NoSearchMatch q={q} onClear={clearAll} />
           ) : anyActive ? (
             <NoMatch onClear={clearAll} />
+          ) : scope === "contacts" ? (
+            <EmptyContacts onSwitchToAll={() => setScope("all")} />
           ) : (
             <EmptyFeed viewerId={viewerId} />
           )
@@ -440,6 +473,104 @@ function NoMatch({ onClear }: { onClear: () => void }) {
       <button type="button" onClick={onClear} className="btn-outline text-sm">
         Effacer les filtres
       </button>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <ScopeToggle> — Phase 1.5.E "Tout le fil" / "Mes contacts" two-pill switch.
+ *
+ * Visually a segmented control: one rounded container, two pill buttons,
+ * the active one filled with primary tint. Sits above the search row so it
+ * reads as a higher-level filter than the chip row below.
+ * ────────────────────────────────────────────────────────────────────────── */
+function ScopeToggle({
+  scope,
+  onChange,
+}: {
+  scope: FeedScope;
+  onChange: (next: FeedScope) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Portée du fil"
+      className="inline-flex p-1 rounded-full bg-white/[0.04] border border-white/10 gap-1"
+    >
+      <ScopePill
+        active={scope === "all"}
+        onClick={() => onChange("all")}
+        label="Tout le fil"
+      />
+      <ScopePill
+        active={scope === "contacts"}
+        onClick={() => onChange("contacts")}
+        label="Mes contacts"
+        Icon={Users}
+      />
+    </div>
+  );
+}
+
+function ScopePill({
+  active,
+  onClick,
+  label,
+  Icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  Icon?: typeof Users;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={[
+        "inline-flex items-center gap-1.5 px-4 h-9 rounded-full text-sm font-medium transition-all",
+        active
+          ? "bg-primary/20 text-primary border border-primary/40"
+          : "text-text-muted hover:text-white border border-transparent",
+      ].join(" ")}
+    >
+      {Icon && <Icon className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />}
+      {label}
+    </button>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * <EmptyContacts> — shown when scope=contacts returns zero posts (the viewer
+ * follows nobody, or those they follow haven't posted). The two-button path
+ * (browse people OR switch back to the full feed) keeps the cul-de-sac short.
+ * ────────────────────────────────────────────────────────────────────────── */
+function EmptyContacts({ onSwitchToAll }: { onSwitchToAll: () => void }) {
+  return (
+    <div className="card p-10 md:p-12 text-center">
+      <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/30 bg-primary/10 text-primary mb-3">
+        <Users className="w-6 h-6" strokeWidth={1.6} />
+      </div>
+      <h3 className="text-h2 text-white mb-1.5">
+        Tu ne suis encore personne.
+      </h3>
+      <p className="text-body text-text-muted max-w-md mx-auto mb-4">
+        Découvre les enseignants pour commencer à construire ton fil.
+      </p>
+      <div className="flex flex-col sm:flex-row gap-2 justify-center">
+        <Link href="/app/enseignants" className="btn-primary text-sm">
+          Découvrir les enseignants
+        </Link>
+        <button
+          type="button"
+          onClick={onSwitchToAll}
+          className="btn-outline text-sm"
+        >
+          Voir tout le fil
+        </button>
+      </div>
     </div>
   );
 }

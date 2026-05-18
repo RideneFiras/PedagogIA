@@ -6,6 +6,7 @@ from slowapi.errors import RateLimitExceeded
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.modules.comments.router import router as comments_router
+from app.modules.follows.router import router as follows_router
 from app.modules.likes.router import (
     reactors_router as likes_reactors_router,
     router as likes_router,
@@ -23,6 +24,7 @@ from app.modules.reference.router import router as reference_router
 # is the safest pattern.
 # ----------------------------------------------------------------------------
 from app.modules.comments.models import Comment  # noqa: F401
+from app.modules.follows.models import Follow  # noqa: F401
 from app.modules.likes.models import Like  # noqa: F401
 from app.modules.posts.models import Post  # noqa: F401
 from app.modules.profiles.models import Profile  # noqa: F401
@@ -93,3 +95,4 @@ app.include_router(posts_drafts_router)
 app.include_router(likes_router)
 app.include_router(likes_reactors_router)
 app.include_router(comments_router)
+app.include_router(follows_router)

@@ -85,8 +85,58 @@ class ProfileUpdate(BaseModel):
 
 
 class ProfileOut(ProfileBase):
+    """Full profile shape returned by GET `/profiles/{id}` and `/profiles/me`.
+
+    Phase 1.5.E added the social-graph counts:
+      - `followers_count` — people who follow this profile
+      - `following_count` — people this profile follows
+      - `following` — whether the *viewer* currently follows this profile
+        (false for anon viewers and for the viewer's own profile)
+    All three default to safe values so legacy code paths that build a
+    `ProfileOut` without hydrating counts (e.g. tests, fixtures) still pass.
+    """
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    followers_count: int = 0
+    following_count: int = 0
+    following: bool = False
     created_at: datetime
     updated_at: datetime
+
+
+class ProfileSearchFilters(BaseModel):
+    """Query parameters for the people-search endpoint `GET /profiles`.
+
+    `q` is the only field that requires `min_length=1` when present — mirrors
+    the `GET /posts?q=` hardening so a hostile empty string still returns
+    422 rather than silently matching everything.
+    """
+
+    q: str | None = Field(default=None, min_length=1, max_length=120)
+    subject: str | None = Field(default=None, max_length=80)
+    level: str | None = Field(default=None, max_length=40)
+    region: str | None = Field(default=None, max_length=80)
+    school: str | None = Field(default=None, max_length=160)
+
+    @field_validator("subject")
+    @classmethod
+    def _check_subject(cls, v: str | None) -> str | None:
+        if v is not None and v not in SUBJECT_IDS:
+            raise ValueError(f"Unknown subject id: {v}")
+        return v
+
+    @field_validator("level")
+    @classmethod
+    def _check_level(cls, v: str | None) -> str | None:
+        if v is not None and v not in LEVEL_IDS:
+            raise ValueError(f"Unknown level id: {v}")
+        return v
+
+    @field_validator("region")
+    @classmethod
+    def _check_region(cls, v: str | None) -> str | None:
+        if v is not None and v not in REGION_IDS:
+            raise ValueError(f"Unknown region id: {v}")
+        return v

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -121,10 +122,18 @@ class PostOut(PostBase):
 
 
 class FeedFilters(BaseModel):
-    """Query parameters for GET /posts."""
+    """Query parameters for GET /posts.
+
+    Phase 1.5.E adds `scope`: `'all'` (default) returns the public feed
+    unfiltered; `'contacts'` restricts to authors the viewer follows. When
+    the viewer is anonymous `scope='contacts'` is silently ignored (we still
+    serve a public feed rather than 401-ing, mirroring the rest of the
+    optional-auth posture on this endpoint).
+    """
 
     subject: str | None = None
     level: str | None = None
     region: str | None = None
     author_id: uuid.UUID | None = None
     q: str | None = Field(default=None, max_length=120, description="Free-text search in title/body")
+    scope: Literal["all", "contacts"] | None = None

@@ -24,6 +24,10 @@ If the bucket / policies are missing, `<AvatarUpload>` will surface a French inl
 - `profile-view.tsx` — read-only view; banner + avatar hero, then tabbed Publications / À propos; renders the author's `PostCard`s using the existing feed component
 - `profile-edit-form.tsx` — canonical "complete" profile editor (rebuilt 2026-05-15 per FINDINGS §6)
 
+## Related routes (Phase 1.5.E)
+- `/app/profile/{id}/followers` — paged list of who follows this profile. Uses `<FollowEdgeList mode="followers">` from `@/features/people/profile-list`.
+- `/app/profile/{id}/following` — paged list of who this profile follows. Uses `<FollowEdgeList mode="following">`.
+
 ## Dependencies
 - `@/lib/api/client` for browser writes (`POST` / `PATCH`)
 - `@/components/ui/Select` — custom dark-themed dropdown (used for `region` in onboarding AND profile-edit)
@@ -37,7 +41,8 @@ If the bucket / policies are missing, `<AvatarUpload>` will surface a French inl
 - Reference data resolved via `apiServer` in the parent server pages
 
 ## Conventions / gotchas
-- **One view component, two modes.** `ProfileView` derives `isOwn` internally from `profile.id === viewer.id`. Own view shows "Modifier mon profil" → `/app/profile/edit`. Public view shows **two disabled stubs** — "Suivre" (`UserPlus`) + "Message" (`MessageCircle`) — both with `title="Bientôt disponible"`. Real follow/messaging lands in Phase 1.5 — do NOT wire backend. The stubs are staked out now so layout doesn't shift later.
+- **One view component, two modes.** `ProfileView` derives `isOwn` internally from `profile.id === viewer.id`. Own view shows "Modifier mon profil" → `/app/profile/edit`. Public view shows a wired `<FollowButton>` (Phase 1.5.E) + a disabled "Message" stub (`MessageCircle`, `title="Bientôt disponible"`) — the message DMs flow lands in 1.5.I. The follow button hides itself when `profileId === viewer.id` (defense in depth on top of the `isOwn` branch).
+- **Followers / following counts are clickable.** The hero stats row surfaces `{N} abonnés · {N} abonnements` as `<Link>`s to `/app/profile/{id}/followers` and `/following`. `followers_count` lives in local state so the FollowButton's `onChange` ticks it without a refetch; `following_count` is read-only here (it would only mutate if the *viewed* profile follows / unfollows someone, which can't happen from this surface).
 - **Own vs. public copy swaps.** Hero actions, "Publications de {FirstName}" SR label, "Mes matières" → "Matières enseignées", "Mes niveaux" → "Niveaux enseignés", empty-publications copy ("Tu n'as encore rien publié. Lance-toi !" with a CTA to the composer / "{Name} n'a encore rien publié."), empty-bio behaviour (helper line on own, hidden on public). One file, two callers — touch carefully.
 - **Tabs.** `Publications` (default) + `À propos`. Tab buttons are ≥ 44 px tall with a teal underline + teal text on the active tab; full-width 50/50 split on mobile. Pure client state (`useState`) — no URL routing in v1. À propos panel shows bio → subjects + levels (chip-display) → school + gouvernorat (definition list).
 - **Banner gradient — same seed, rotated angle.** The hero banner uses `bannerGradient(profile.id)` (local helper) which calls `avatarGradient` and replaces the `135deg` sweep with `100deg` plus a navy depth-stop, so the banner and the overlapping avatar share the user's color identity but don't read as the exact same swatch. Banner is `100px` on mobile / `160px` desktop.

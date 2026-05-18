@@ -30,7 +30,12 @@ const tabs: TabConfig[] = [
       p === "/app" ||
       (p.startsWith("/app/posts") && !p.startsWith("/app/profile")),
   },
-  { label: "Enseignants", Icon: Users, stub: true },
+  {
+    label: "Enseignants",
+    Icon: Users,
+    href: "/app/enseignants",
+    match: (p) => p.startsWith("/app/enseignants"),
+  },
   { label: "Notifs", Icon: Bell, stub: true },
   {
     label: "Profil",

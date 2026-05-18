@@ -60,10 +60,15 @@ Filters and search live in the URL. Shape:
 - **Subject scroller horizontal mask**: a CSS `mask-image` gradient on the wrapper fades the right edge ~28 px so users see "there's more, swipe →". When no chips overflow this becomes a harmless 28 px fade past the last chip.
 - **Invite-colleague link is frontend-only**: `https://pedagogia.tn/?invite=<viewer_id>`. No `/invite/*` backend route yet — when the backend lands, just wire the modal's "submit" path; the URL shape can stay.
 
+## Phase 1.5.E — feed scope toggle (live)
+- A two-pill segmented control (`<ScopeToggle>`) sits between the composer and the search bar: "Tout le fil" (default) vs "Mes contacts".
+- State lives in the URL alongside the other filters (`?scope=contacts`). Selecting it routes through the same `loadFirstPage` / `loadNextPage` paths used for filter changes.
+- Anon viewers: the backend silently ignores `scope=contacts`, but the toggle still works as a no-op for them — they see the public feed either way.
+- Empty state for an authenticated viewer who follows nobody: `<EmptyContacts>` — illustrates the dead-end with two CTAs ("Découvrir les enseignants" → `/app/enseignants`, "Voir tout le fil" → flips scope back to `all`).
+
 ## Deferred (Phase 1.5+)
 Captured here so future agents don't re-derive the call:
 - Pull-to-refresh (manual `Rafraîchir` button covers this for now).
 - Sticky "Nouveaux posts" button when fresh content lands.
 - Real-time feed updates.
-- "Mes contacts" feed scope toggle (needs follow system — Phase 1.5.E).
 - Bookmarks tab (Phase 1.5.H).
