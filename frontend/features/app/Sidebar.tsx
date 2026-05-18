@@ -15,6 +15,7 @@ import {
 
 import { UserMenu } from "./UserMenu";
 import { InviteColleagueButton } from "@/components/ui/InviteColleagueModal";
+import { MessagesBell } from "@/features/messages/MessagesBell";
 import { NotificationsBell } from "@/features/notifications/NotificationsBell";
 import type { Profile } from "@/types/api";
 
@@ -69,6 +70,7 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
             && !pathname.startsWith("/app/drafts")
             && !pathname.startsWith("/app/enseignants")
             && !pathname.startsWith("/app/notifications")
+            && !pathname.startsWith("/app/messages")
           }
         />
         <NavLink
@@ -77,6 +79,7 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
           Icon={Users}
           active={pathname.startsWith("/app/enseignants")}
         />
+        <MessagesBell variant="sidebar" />
         <NotificationsBell variant="sidebar" />
         <NavLink
           href="/app/profile"

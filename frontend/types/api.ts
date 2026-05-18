@@ -144,3 +144,30 @@ export type Notification = {
 
 export type UnreadCount = { count: number };
 export type MarkAllReadResponse = { count: number };
+
+// Phase 1.5.I — direct messages. Mirrors backend
+// `app/modules/messages/schemas.py`. Keep both in sync.
+export type Message = {
+  id: string;
+  conversation_id: string;
+  sender: AuthorMini;
+  body: string;
+  // null while unread; ISO timestamp once the recipient opens the thread.
+  read_at: string | null;
+  created_at: string;
+};
+
+export type Conversation = {
+  id: string;
+  // Always the counter-party from the caller's POV — the caller never appears
+  // as `other_participant`.
+  other_participant: AuthorMini;
+  // null on a freshly-created (empty) conversation.
+  last_message: Message | null;
+  // Unread messages NOT sent by the caller. Drives the per-row dot.
+  unread_count: number;
+  last_message_at: string;
+  created_at: string;
+};
+
+export type UnreadMessagesCount = { count: number };

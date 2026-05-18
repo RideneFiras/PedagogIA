@@ -4,6 +4,12 @@ import { env } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 import { ApiError } from "@/lib/api/errors";
+import type {
+  Conversation,
+  Message,
+  Page,
+  UnreadMessagesCount,
+} from "@/types/api";
 
 export { ApiError };
 
@@ -57,6 +63,71 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   }
 
   return json as T;
+}
+
+// ---------------------------------------------------------------------------
+// Messages (Phase 1.5.I) — typed helpers around the generic `api()`.
+// Kept here (not in a dedicated `lib/api/messages.ts`) to mirror the existing
+// posture: a single thin wrapper plus a handful of typed call-sites is enough
+// while the surface is small.
+// ---------------------------------------------------------------------------
+
+export function listConversations(
+  { limit = 20, offset = 0 }: { limit?: number; offset?: number } = {},
+): Promise<Page<Conversation>> {
+  return api<Page<Conversation>>(
+    `/me/conversations?limit=${limit}&offset=${offset}`,
+    { auth: true },
+  );
+}
+
+export function unreadMessagesCount(): Promise<UnreadMessagesCount> {
+  return api<UnreadMessagesCount>("/me/conversations/unread-count", {
+    auth: true,
+  });
+}
+
+export function createConversation(other_id: string): Promise<Conversation> {
+  return api<Conversation>("/conversations", {
+    method: "POST",
+    body: { other_id },
+    auth: true,
+  });
+}
+
+/**
+ * Server-side / browser-side fetch of a conversation by id is not needed —
+ * the conversation row comes back attached to either the create endpoint or
+ * is available through the conversations list. Kept as a named export
+ * anyway so call sites can be uniform; resolves by listing conversations
+ * and finding the row (cheap — list endpoint is paged and indexed).
+ */
+export async function getConversation(
+  id: string,
+): Promise<Conversation | null> {
+  const page = await listConversations({ limit: 50, offset: 0 });
+  return page.items.find((c) => c.id === id) ?? null;
+}
+
+export function listMessages(
+  conversationId: string,
+  { limit = 50, offset = 0 }: { limit?: number; offset?: number } = {},
+): Promise<Page<Message>> {
+  return api<Page<Message>>(
+    `/conversations/${conversationId}/messages?limit=${limit}&offset=${offset}`,
+    { auth: true },
+  );
+}
+
+export function sendMessage(
+  conversationId: string,
+  body: string,
+): Promise<Message> {
+  return api<Message>(`/conversations/${conversationId}/messages`, {
+    method: "POST",
+    body: { body },
+    auth: true,
+  });
 }
 
 function safeJson(s: string): unknown {

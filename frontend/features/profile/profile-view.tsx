@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 import {
   GraduationCap,
   MapPin,
-  MessageCircle,
   Pencil,
 } from "lucide-react";
 
@@ -15,6 +14,7 @@ import { FollowButton } from "@/components/ui/FollowButton";
 import { avatarGradient } from "@/lib/utils/avatar";
 import type { Post, Profile, ReferenceData } from "@/types/api";
 
+import { MessageButton } from "@/features/messages/message-button";
 import { PostCard } from "@/features/posts/post-card";
 
 type Props = {
@@ -224,17 +224,13 @@ export function ProfileView({
                       size="md"
                       className="flex-1 sm:flex-none"
                     />
-                    {/* Message stays as a stub until 1.5.I lands DMs. */}
-                    <button
-                      type="button"
-                      disabled
-                      aria-disabled="true"
-                      title="Bientôt disponible"
-                      className="btn-outline text-sm opacity-60 cursor-not-allowed flex-1 sm:flex-none justify-center"
-                    >
-                      <MessageCircle size={14} aria-hidden="true" />
-                      Message
-                    </button>
+                    {/* Phase 1.5.I — real DMs button. Idempotently opens
+                       or creates the 1-to-1 conversation and navigates to
+                       /app/messages/{id}. */}
+                    <MessageButton
+                      otherId={profile.id}
+                      className="flex-1 sm:flex-none"
+                    />
                   </>
                 )}
               </div>

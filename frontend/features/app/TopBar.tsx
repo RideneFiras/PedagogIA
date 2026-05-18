@@ -9,6 +9,8 @@ import { Bell } from "lucide-react";
 import { api } from "@/lib/api/client";
 import type { UnreadCount } from "@/types/api";
 
+import { MessagesBell } from "@/features/messages/MessagesBell";
+
 /**
  * Mobile-only sticky top bar (< 1024 px). Logo on the left, active
  * notifications bell on the right (Phase 1.5.F). The hamburger is
@@ -72,24 +74,30 @@ export function TopBar() {
             priority
           />
         </Link>
-        <Link
-          href="/app/notifications"
-          aria-label="Notifications"
-          className={`relative p-2 -mr-2 transition-colors ${
-            active ? "text-primary" : "text-text hover:text-white"
-          }`}
-        >
-          <Bell className="w-5 h-5" strokeWidth={1.8} />
-          {hasUnread && !active && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-bg"
-            />
-          )}
-          {hasUnread && !active && (
-            <span className="sr-only">Tu as de nouvelles notifications.</span>
-          )}
-        </Link>
+        <div className="flex items-center gap-1 -mr-2">
+          {/* Phase 1.5.I — Messages bell. Bottom-tab bar is locked at
+             4 slots, so the messaging surface lives in the top bar on
+             mobile. Same polling shape as the notifications bell. */}
+          <MessagesBell variant="topbar" />
+          <Link
+            href="/app/notifications"
+            aria-label="Notifications"
+            className={`relative p-2 transition-colors ${
+              active ? "text-primary" : "text-text hover:text-white"
+            }`}
+          >
+            <Bell className="w-5 h-5" strokeWidth={1.8} />
+            {hasUnread && !active && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-bg"
+              />
+            )}
+            {hasUnread && !active && (
+              <span className="sr-only">Tu as de nouvelles notifications.</span>
+            )}
+          </Link>
+        </div>
       </div>
     </header>
   );

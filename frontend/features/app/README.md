@@ -5,9 +5,9 @@ Authenticated app chrome: 3-column desktop layout (sidebar · main · right-rail
 
 ## Public surface
 - `<AppShell profile={Profile}>{children}</AppShell>` — wraps every page inside `app/app/(shell)/`. Consumed only by `app/app/(shell)/layout.tsx`.
-- `<Sidebar />` — desktop left column (≥1024 px). Logo, primary nav, AI placeholder, **Inviter un collègue** (opens the shared `<InviteColleagueButton>` modal — wave-3 growth lever), **Brouillons** (link to `/app/drafts` — Phase 1.5.J private drafts list), Aide, user menu.
-- `<TopBar />` — mobile-only sticky header (<1024 px). Logo + disabled notifications bell. No hamburger.
-- `<BottomTabBar />` — mobile-only fixed tab bar (<1024 px). 4 slots: Fil · Enseignants · Notifs · Profil.
+- `<Sidebar />` — desktop left column (≥1024 px). Logo, primary nav (**Fil · Enseignants · Messagerie · Notifs · Profil**), AI placeholder, **Inviter un collègue** (opens the shared `<InviteColleagueButton>` modal — wave-3 growth lever), **Brouillons** (link to `/app/drafts` — Phase 1.5.J private drafts list), Aide, user menu.
+- `<TopBar />` — mobile-only sticky header (<1024 px). Logo on the left; right cluster = `<MessagesBell variant="topbar">` + notifications bell. No hamburger.
+- `<BottomTabBar />` — mobile-only fixed tab bar (<1024 px). **4 slots locked**: Fil · Enseignants · Notifs · Profil. Messages is intentionally NOT here — accessed via the top-bar `<MessagesBell>` on mobile (owner decision: bottom-tab slot count is fixed at 4).
 - `<UserMenu />` — sidebar-foot user pill with a click-to-open dropdown containing "Se déconnecter".
 
 ## Layout contract
@@ -37,9 +37,11 @@ Authenticated app chrome: 3-column desktop layout (sidebar · main · right-rail
 The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-label="Volet contextuel">` inside the shell. Wave 2 leaf agents will populate it per-page. Recommended path when wiring it up: lift the rail content via a small React Context (e.g., `RailSlotProvider` / `useSetRail()`) — simpler than parallel routes and keeps the layout untouched. **Do NOT ship rail content from this folder.**
 
 ## Navigation contract
-- Primary nav (sidebar + bottom tab bar) is the SAME 4 items: **Fil** · **Enseignants** · **Notifs** · **Profil**.
-- **Fil**, **Enseignants** (Phase 1.5.E), **Notifs** (Phase 1.5.F — live), and **Profil** are all live.
+- Desktop sidebar primary nav: **Fil** · **Enseignants** · **Messagerie** · **Notifs** · **Profil** (5 items).
+- Mobile bottom-tab bar (4 slots locked): **Fil** · **Enseignants** · **Notifs** · **Profil**. **Messagerie does NOT live in the bottom tab** — the slot count is fixed per owner decision. On mobile, Messages is reachable via the top-bar `<MessagesBell>` icon.
+- **Fil**, **Enseignants** (Phase 1.5.E), **Messagerie** (Phase 1.5.I — live), **Notifs** (Phase 1.5.F — live), and **Profil** are all live.
 - **Notifs** is rendered by `<NotificationsBell>` from `@/features/notifications/NotificationsBell` (sidebar + mobile-tab variants). It polls `/me/notifications/unread-count` every 30s and shows a red dot indicator — never a number, per CLAUDE.md §1 sentence-form rule. The top-bar bell (mobile-only) mirrors the same polling shape inline so a hidden bottom bar doesn't lose the surface. Active state when `pathname.startsWith("/app/notifications")`. The Fil active rule excludes that prefix too.
+- **Messagerie** is rendered by `<MessagesBell>` from `@/features/messages/MessagesBell` (sidebar + topbar + mobile-tab variants). Same polling shape (30s + on-focus), same dot indicator, lucide `Mail` icon. Routes to `/app/messages`. Active when `pathname.startsWith("/app/messages")`. The Fil active rule excludes that prefix too.
 - **Enseignants** routes to `/app/enseignants` (the people-finder). Active when `pathname.startsWith("/app/enseignants")`. The Fil active rule excludes that prefix so the two never both highlight.
 - AI placeholder: a disabled **Smart Prep** item in the sidebar only (per FINDINGS §9 / owner direction). Tooltip explains "Bientôt disponible".
 - Aide → `/app/help` (placeholder page). Sidebar only.
@@ -52,7 +54,7 @@ The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-
 - `@/features/auth/signin` for `signOut()`.
 - `@/lib/utils/avatar` for `initials()` + `avatarGradient()`.
 - `@/components/ui/InviteColleagueModal` — `<InviteColleagueButton>` reused as the sidebar "Inviter un collègue" trigger.
-- `lucide-react` icons: `Newspaper`, `Users`, `Bell`, `User`, `Sparkles`, `HelpCircle`, `UserPlus`, `BookmarkPlus`, `LogOut`, `ChevronDown`.
+- `lucide-react` icons: `Newspaper`, `Users`, `Bell`, `Mail`, `User`, `Sparkles`, `HelpCircle`, `UserPlus`, `BookmarkPlus`, `LogOut`, `ChevronDown`.
 - Typography classes from `globals.css`: `.text-h1` for page titles inside `{children}`.
 
 ## Conventions / gotchas
