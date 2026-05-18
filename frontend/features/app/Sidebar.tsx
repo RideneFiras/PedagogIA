@@ -11,6 +11,7 @@ import {
   HelpCircle,
   UserPlus,
   BookmarkPlus,
+  ShieldCheck,
 } from "lucide-react";
 
 import { UserMenu } from "./UserMenu";
@@ -135,6 +136,22 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
           active={pathname === "/app/drafts"}
         />
       </div>
+
+      {/* Administration — Phase 2.C. Only rendered for admins (`is_admin`
+          on the viewer's profile). The backend gates every /admin/* route
+          on `require_admin`, so a non-admin who URL-types their way to
+          /app/admin still gets bounced server-side via the admin layout —
+          this hide is purely the polite UI affordance. */}
+      {profile.is_admin ? (
+        <div className="px-3 pb-2">
+          <NavLink
+            href="/app/admin"
+            label="Administration"
+            Icon={ShieldCheck}
+            active={pathname.startsWith("/app/admin")}
+          />
+        </div>
+      ) : null}
 
       {/* Secondary nav — pushed near the bottom but above the user pill */}
       <nav className="px-3 pt-2 pb-3 mt-auto space-y-1" aria-label="Aide et support">

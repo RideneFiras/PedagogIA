@@ -25,6 +25,7 @@ Routes (mounted at `/profiles`):
 - `region: String | None` — region id validated against `reference.REGION_IDS`
 - `avatar_url: String | None` — public URL of the uploaded profile photo (Supabase Storage `avatars` bucket). Capped at 500 chars in `ProfileBase`. Set client-side by `<AvatarUpload>` (direct-to-Storage) and persisted via `PATCH /profiles/me`. Storage RLS in `migrations/0003_avatar_storage_policies.sql` restricts writes to `auth.uid()/…`.
 - `ai_credits_remaining: smallint NOT NULL DEFAULT 5` — Phase 2.A Smart Prep free-tier counter. Added by `migrations/0011_ai_credits.sql`. Surfaced on `ProfileOut` so the frontend can pre-render the "il te reste X crédits" caption without a second round trip. The `ai` module owns the decrement / refund choreography; this module is read-only with respect to it.
+- `is_admin: boolean NOT NULL DEFAULT false` — Phase 2.C admin role flag. Added by `migrations/0012_admin_role.sql`. Surfaced on `ProfileOut` (read-only public field — the frontend uses it to conditionally render the "Administration" sidebar item). **Excluded from `ProfileUpdate`** — a teacher cannot elevate themselves via `PATCH /profiles/me`. The only paths to flip it are direct DB write (v1) or a future v1.1 admin-only role endpoint behind `require_admin`. Backend gating happens in `app.core.admin.require_admin`, not in this module; never trust the wire field for authorization.
 
 Schemas: `schemas.ProfileCreate`, `ProfileUpdate`, `ProfileOut`, `ProfileSearchFilters`. Validators reject unknown subject / region / level ids loudly.
 
@@ -38,6 +39,7 @@ Schemas: `schemas.ProfileCreate`, `ProfileUpdate`, `ProfileOut`, `ProfileSearchF
   "following_count": 23,    // people this profile follows
   "following": true,        // viewer follows this profile (false for anon / own profile)
   "ai_credits_remaining": 5, // Phase 2.A — Smart Prep free-tier counter
+  "is_admin": false,        // Phase 2.C — read-only public flag; gating happens in app.core.admin
   "created_at": "…", "updated_at": "…"
 }
 ```

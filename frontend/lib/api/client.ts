@@ -5,8 +5,10 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 
 import { ApiError } from "@/lib/api/errors";
 import type {
+  AdminUser,
   BookmarkToggleResponse,
   Conversation,
+  CreditTopUpResponse,
   Message,
   Page,
   Post,
@@ -155,6 +157,43 @@ export function listBookmarks(
     `/me/bookmarks?limit=${limit}&offset=${offset}`,
     { auth: true },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Admin (Phase 2.C) — typed helpers around the generic `api()`. Every call
+// is `auth: true` because the backend gates on `require_admin`. Non-admins
+// receive a 403 here that surfaces as an `ApiError` to the caller.
+// ---------------------------------------------------------------------------
+
+export function listAdminUsers(
+  {
+    q,
+    limit = 20,
+    offset = 0,
+  }: { q?: string; limit?: number; offset?: number } = {},
+): Promise<Page<AdminUser>> {
+  const params = new URLSearchParams();
+  if (q && q.length > 0) params.set("q", q);
+  params.set("limit", String(limit));
+  params.set("offset", String(offset));
+  return api<Page<AdminUser>>(`/admin/users?${params.toString()}`, {
+    auth: true,
+  });
+}
+
+export function getAdminUser(userId: string): Promise<AdminUser> {
+  return api<AdminUser>(`/admin/users/${userId}`, { auth: true });
+}
+
+export function topUpCredits(
+  userId: string,
+  amount: number,
+): Promise<CreditTopUpResponse> {
+  return api<CreditTopUpResponse>(`/admin/users/${userId}/credits`, {
+    method: "POST",
+    body: { amount },
+    auth: true,
+  });
 }
 
 function safeJson(s: string): unknown {

@@ -44,6 +44,7 @@ The right column is rendered as an empty `<aside data-rail-slot="reserved" aria-
 - **Messagerie** is rendered by `<MessagesBell>` from `@/features/messages/MessagesBell` (sidebar + topbar + mobile-tab variants). Same polling shape (30s + on-focus), same dot indicator, lucide `Mail` icon. Routes to `/app/messages`. Active when `pathname.startsWith("/app/messages")`. The Fil active rule excludes that prefix too.
 - **Enseignants** routes to `/app/enseignants` (the people-finder). Active when `pathname.startsWith("/app/enseignants")`. The Fil active rule excludes that prefix so the two never both highlight.
 - AI placeholder: a disabled **Smart Prep** item in the sidebar only (per FINDINGS §9 / owner direction). Tooltip explains "Bientôt disponible".
+- **Administration** (Phase 2.C): a sidebar entry below "Brouillons" that renders **only when `viewer.is_admin === true`**. Lucide `ShieldCheck` icon. Routes to `/app/admin`. Hidden completely otherwise — never shown as disabled. The hide is a polite affordance; the actual gate lives in `app/app/(shell)/admin/layout.tsx` (server-side redirect) and in the backend `require_admin` dependency.
 - Aide → `/app/help` (placeholder page). Sidebar only.
 
 ## Active state

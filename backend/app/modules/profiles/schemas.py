@@ -106,6 +106,14 @@ class ProfileOut(ProfileBase):
     # can read it without optional chaining. Defaults to 5 for safety on any
     # legacy fixture / test row that doesn't carry it.
     ai_credits_remaining: int = 5
+    # Phase 2.C — admin role flag. Visible to all viewers (the read-all
+    # policy on profiles already exposes the column); the frontend reads it
+    # only to conditionally render the "Administration" sidebar item.
+    # SECURITY: this field is intentionally absent from `ProfileUpdate` so a
+    # teacher cannot elevate themselves via PATCH /profiles/me. The backend
+    # never trusts this wire value for gating either — `require_admin`
+    # re-reads from the DB.
+    is_admin: bool = False
     created_at: datetime
     updated_at: datetime
 

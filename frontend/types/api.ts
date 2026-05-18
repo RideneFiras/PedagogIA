@@ -36,6 +36,11 @@ export type Profile = {
   // Phase 2.A — Smart Prep free-tier counter. Optional / defaulted so legacy
   // responses without the field still typecheck and read as "full quota".
   ai_credits_remaining?: number;
+  // Phase 2.C — admin role flag. Read-only on the wire (the backend never
+  // trusts this for authorization; it's surfaced only so the frontend can
+  // conditionally render the "Administration" sidebar entry). Optional so
+  // any legacy response without the field reads as "not admin".
+  is_admin?: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -203,3 +208,32 @@ export type SmartPrepResponse = {
 };
 
 export type AiCreditInfo = { credits_remaining: number };
+
+// Phase 2.C — admin panel. Mirrors backend `app/modules/admin/schemas.py`.
+// `AdminUserOut` is one row of the admin users table / one detail body.
+// `last_post_at` / `last_active` are null for teachers with no posts /
+// comments yet (a brand-new profile sits at `last_active = profile.updated_at`).
+export type AdminUser = {
+  id: string;
+  full_name: string;
+  school: string | null;
+  region: string | null;
+  subjects: string[];
+  levels: string[];
+  bio: string | null;
+  avatar_url: string | null;
+  ai_credits_remaining: number;
+  is_admin: boolean;
+  created_at: string;
+  updated_at: string;
+  post_count: number;
+  last_post_at: string | null;
+  last_active: string | null;
+};
+
+export type CreditTopUpResponse = {
+  user_id: string;
+  credits_remaining: number;
+  granted_by: string;
+  granted_at: string;
+};

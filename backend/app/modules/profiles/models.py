@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import SmallInteger, String, Text, func
+from sqlalchemy import Boolean, SmallInteger, String, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -29,6 +29,14 @@ class Profile(Base):
     # failure). Column added in migration `0011_ai_credits.sql`.
     ai_credits_remaining: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default="5"
+    )
+    # Phase 2.C — admin role flag. Source of truth for the FastAPI
+    # `require_admin` dependency and for conditional rendering of the
+    # "Administration" sidebar item on the frontend. The PATCH /profiles/me
+    # schema EXCLUDES this field — the only way to flip it is direct DB write
+    # (or, later, a v1.1 admin-only endpoint behind `require_admin`).
+    is_admin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

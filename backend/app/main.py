@@ -5,6 +5,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
+from app.modules.admin.router import router as admin_router
 from app.modules.ai.router import router as ai_router
 from app.modules.bookmarks.router import (
     me_router as bookmarks_me_router,
@@ -115,3 +116,4 @@ app.include_router(notifications_router)
 app.include_router(messages_me_router)
 app.include_router(messages_router)
 app.include_router(ai_router)
+app.include_router(admin_router)
