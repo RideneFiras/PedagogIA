@@ -30,8 +30,10 @@
 | Stage 5 | **1.5.H** Bookmarks + profile tabs system | leaf — solo |
 | Stage 6 | **2.0.A + 2.0.B** Phase 2 prep placeholders | leaf — solo |
 | Stage 7 | **1.5.K** Mobile polish + PWA install prompt + bottom-tab "+" affordance if owner reopens that decision | leaf — solo |
-| Stage 8 | **2.A** Smart Prep first AI feature E2E (data + inference + UX) | gated on legal answer re: textbook IP per ROADMAP §Phase 2 |
-| Stage 9 | **v1 launch readiness** — hygiene punch list closed, Lighthouse pass, sitemap + OG, final E2E walkthrough | sequential |
+| Stage 8 | **2.A** Smart Prep first AI feature E2E (inference + UX, no textbook RAG yet) | independent — ✅ shipped 2026-05-16 |
+| Stage 9 | **2.C** Admin panel (users dashboard + role auth + future textbook upload UI) | independent — buildable now, gates 2.B's PDF-upload surface |
+| Stage 10 | **2.B** Textbook ingestion (PDF → chunked → embedded in pgvector → retrieval splice in `ai.service.generate`) | gated on legal answer re: textbook IP per ROADMAP §Phase 2 + on Stage 9 admin UI |
+| Stage 11 | **v1 launch readiness** — hygiene punch list closed, Lighthouse pass, final E2E walkthrough | sequential |
 
 **Working rules during this run (don't break):**
 
