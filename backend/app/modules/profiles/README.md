@@ -24,6 +24,7 @@ Routes (mounted at `/profiles`):
 - `levels: ARRAY(String)` — list of level ids validated against `reference.LEVEL_IDS` (multi-select; a teacher can teach CP + CE1). Added in migration `0002_profile_levels.sql`.
 - `region: String | None` — region id validated against `reference.REGION_IDS`
 - `avatar_url: String | None` — public URL of the uploaded profile photo (Supabase Storage `avatars` bucket). Capped at 500 chars in `ProfileBase`. Set client-side by `<AvatarUpload>` (direct-to-Storage) and persisted via `PATCH /profiles/me`. Storage RLS in `migrations/0003_avatar_storage_policies.sql` restricts writes to `auth.uid()/…`.
+- `ai_credits_remaining: smallint NOT NULL DEFAULT 5` — Phase 2.A Smart Prep free-tier counter. Added by `migrations/0011_ai_credits.sql`. Surfaced on `ProfileOut` so the frontend can pre-render the "il te reste X crédits" caption without a second round trip. The `ai` module owns the decrement / refund choreography; this module is read-only with respect to it.
 
 Schemas: `schemas.ProfileCreate`, `ProfileUpdate`, `ProfileOut`, `ProfileSearchFilters`. Validators reject unknown subject / region / level ids loudly.
 
@@ -36,6 +37,7 @@ Schemas: `schemas.ProfileCreate`, `ProfileUpdate`, `ProfileOut`, `ProfileSearchF
   "followers_count": 17,    // people who follow this profile
   "following_count": 23,    // people this profile follows
   "following": true,        // viewer follows this profile (false for anon / own profile)
+  "ai_credits_remaining": 5, // Phase 2.A — Smart Prep free-tier counter
   "created_at": "…", "updated_at": "…"
 }
 ```

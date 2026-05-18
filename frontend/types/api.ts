@@ -33,6 +33,9 @@ export type Profile = {
   followers_count?: number;
   following_count?: number;
   following?: boolean;
+  // Phase 2.A — Smart Prep free-tier counter. Optional / defaulted so legacy
+  // responses without the field still typecheck and read as "full quota".
+  ai_credits_remaining?: number;
   created_at: string;
   updated_at: string;
 };
@@ -181,3 +184,22 @@ export type UnreadMessagesCount = { count: number };
 // `true` after insert, `false` after delete. Counts are intentionally absent
 // (bookmarks are private; no public "X saved this" surface in v1).
 export type BookmarkToggleResponse = { bookmarked: boolean };
+
+// Phase 2.A — Smart Prep AI feature. Mirrors backend `app/modules/ai/schemas.py`.
+export type SmartPrepFormat = "fiche" | "quiz" | "exercices";
+
+export type SmartPrepRequest = {
+  subject: string;
+  level: string;
+  chapitre: string;
+  format: SmartPrepFormat;
+  additional_context?: string | null;
+};
+
+export type SmartPrepResponse = {
+  title: string;
+  body: string;
+  credits_remaining: number;
+};
+
+export type AiCreditInfo = { credits_remaining: number };

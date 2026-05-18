@@ -10,11 +10,12 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
-import { BookmarkPlus, Check, Send, Pencil, Sparkles, X } from "lucide-react";
+import { BookmarkPlus, Check, Send, Pencil, Sparkles } from "lucide-react";
 
 import { ImageUpload, type UploadedImage } from "@/components/ui/ImageUpload";
 import { Select } from "@/components/ui/Select";
 import { FormSummary } from "@/components/ui/FieldError";
+import { SmartPrepModal } from "@/features/ai/smart-prep-modal";
 import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { api, ApiError } from "@/lib/api/client";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -317,7 +318,7 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
                       className="btn-outline text-sm py-2 px-4"
                     >
                       <Sparkles className="w-4 h-4" />
-                      <span>Créer avec l'IA — bientôt</span>
+                      <span>Créer avec l&apos;IA</span>
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 ml-auto">
@@ -382,7 +383,23 @@ export function ComposeForm({ reference, onPostCreated }: Props) {
         )}
       </form>
 
-      <AiTeaseModal open={aiOpen} onClose={() => setAiOpen(false)} />
+      <SmartPrepModal
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        reference={reference}
+        onGenerated={(generatedTitle, generatedBody) => {
+          // Drop the AI output into the composer so the user can review,
+          // tweak, then either Publier or Enregistrer comme brouillon. We
+          // overwrite whatever was in the title / body fields — that's the
+          // intent of "Créer avec l'IA" (the user can always undo with
+          // Annuler if they had unsaved work).
+          setTitle(generatedTitle);
+          setBody(generatedBody);
+          setExpanded(true);
+          errors.clearAll();
+          setAiOpen(false);
+        }}
+      />
     </>
   );
 }
@@ -394,142 +411,3 @@ function makeDraftId(): string {
   return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/* ─────────────────────────────────────────────────────────────────────────────
- * <AiTeaseModal> — placeholder modal for the future composer-AI flow.
- * Mirrors the "demand a demo" pattern used on the landing: a friendly
- * description + a no-backend email collector that resolves to a thank-you
- * state client-side. No data leaves the page.
- * ────────────────────────────────────────────────────────────────────────── */
-function AiTeaseModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
-
-  const submitEmail = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.includes("@")) return;
-    setSent(true);
-  };
-
-  return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={onClose}
-            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm"
-            aria-hidden="true"
-          />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="ai-tease-title"
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[81] mx-auto max-w-lg card p-6 md:p-7"
-          >
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fermer"
-              className="absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="inline-flex items-center gap-2 mb-3 text-primary">
-              <Sparkles className="w-5 h-5" />
-              <span className="text-caption font-semibold uppercase tracking-wide">
-                Bientôt
-              </span>
-            </div>
-
-            <h3 id="ai-tease-title" className="text-h2 text-white mb-3">
-              Créer une ressource avec l'IA
-            </h3>
-
-            <p className="text-body text-text mb-4">
-              Bientôt, tu pourras générer une fiche, un quiz ou des exercices
-              en quelques clics, à partir des manuels tunisiens officiels.
-            </p>
-
-            <ol className="space-y-2 mb-5 text-body text-text">
-              <li className="flex gap-3">
-                <span className="inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-caption font-bold">
-                  1
-                </span>
-                <span>Choisis ta matière, ton niveau, le module et le chapitre.</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-caption font-bold">
-                  2
-                </span>
-                <span>Sélectionne un format — fiche, quiz ou exercices.</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-caption font-bold">
-                  3
-                </span>
-                <span>
-                  Enregistre comme brouillon ou publie tout de suite — chaque
-                  génération consomme un crédit.
-                </span>
-              </li>
-            </ol>
-
-            {sent ? (
-              <div
-                role="status"
-                className="rounded-xl border border-primary/40 bg-primary/10 text-primary text-body px-4 py-3"
-              >
-                Merci ! On te prévient dès que c'est prêt.
-              </div>
-            ) : (
-              <form onSubmit={submitEmail} className="space-y-2">
-                <label
-                  htmlFor="ai-tease-email"
-                  className="block text-caption text-white/70"
-                >
-                  Tiens-moi au courant
-                </label>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    id="ai-tease-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ton.email@example.com"
-                    className="input flex-1"
-                    required
-                  />
-                  <button type="submit" className="btn-primary text-sm">
-                    Envoyer
-                  </button>
-                </div>
-              </form>
-            )}
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
-  );
-}

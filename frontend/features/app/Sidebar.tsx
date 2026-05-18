@@ -91,21 +91,24 @@ export function Sidebar({ profile, onLogout, signingOut }: Props) {
 
       <div className="mx-5 my-2 border-t border-border" aria-hidden />
 
-      {/* AI placeholder — owner-confirmed (FINDINGS §9). Disabled, tooltip via title. */}
+      {/* Smart Prep — Phase 2.A. The composer is the canonical entry point;
+          this sidebar item stays an informational stub for v1 so a teacher
+          who scans the nav can spot the feature. Click is intentionally a
+          no-op (cursor-default) — the composer button is one screen away. */}
       <div className="px-3 pb-2">
-        <button
-          type="button"
-          disabled
-          title="Bientôt disponible — fiche, quiz, exercices générés par IA."
+        <div
           aria-disabled="true"
-          className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-text-muted cursor-not-allowed opacity-70"
+          title="Smart Prep est disponible dans le composer (bouton « Créer avec l'IA »)."
+          className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-text-muted cursor-default"
         >
           <Sparkles className="w-5 h-5 text-primary" strokeWidth={1.8} />
-          <span>Smart Prep</span>
-          <span className="ml-auto text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-primary/15 text-primary">
-            bientôt
-          </span>
-        </button>
+          <div className="flex-1 min-w-0">
+            <div className="text-white">Smart Prep</div>
+            <div className="text-[11px] text-text-muted leading-tight">
+              Disponible dans le composer.
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Inviter un collègue — persistent growth lever (FINDINGS §4 / §9).

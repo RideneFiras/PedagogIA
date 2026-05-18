@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import String, Text, func
+from sqlalchemy import SmallInteger, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,6 +24,12 @@ class Profile(Base):
     levels: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default=list)
     bio: Mapped[str | None] = mapped_column(Text)
     avatar_url: Mapped[str | None] = mapped_column(Text)
+    # Phase 2.A — Smart Prep free-tier quota. Default 5, decremented atomically
+    # by `ai.service.generate` on each successful call (refunded on provider
+    # failure). Column added in migration `0011_ai_credits.sql`.
+    ai_credits_remaining: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default="5"
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 

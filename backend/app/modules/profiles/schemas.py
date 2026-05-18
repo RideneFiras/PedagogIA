@@ -102,6 +102,10 @@ class ProfileOut(ProfileBase):
     followers_count: int = 0
     following_count: int = 0
     following: bool = False
+    # Phase 2.A — Smart Prep free-tier credits. Always present so the frontend
+    # can read it without optional chaining. Defaults to 5 for safety on any
+    # legacy fixture / test row that doesn't carry it.
+    ai_credits_remaining: int = 5
     created_at: datetime
     updated_at: datetime
 
