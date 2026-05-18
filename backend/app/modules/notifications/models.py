@@ -1,19 +1,26 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import ForeignKey, func
+from sqlalchemy.dialects.postgresql import ENUM, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
 
-# Mirrors the Postgres enum `public.notification_kind` (see
-# `backend/migrations/0008_notifications.sql`). We keep the SQLAlchemy column
-# as plain `String` for the same reason `Like.kind` does: the DB and the
-# Pydantic `Literal` already enforce the value set, and `native_enum=True`
-# tries to re-create the type during `metadata.create_all` in tests.
+# Mirrors the Postgres enum `public.notification_kind` (see migration 0008).
+# We use postgresql.ENUM with create_type=False so SQLAlchemy emits the right
+# binding cast for asyncpg (`String == enum` raises "operator does not exist"
+# at runtime — that was the bug that broke follow-notifications mid-session).
+# create_type=False keeps `metadata.create_all` in tests from trying to
+# recreate a type that's already in the production schema.
 NOTIFICATION_KINDS = ("like", "comment", "follow")
+NOTIFICATION_KIND_ENUM = ENUM(
+    *NOTIFICATION_KINDS,
+    name="notification_kind",
+    create_type=False,
+    schema="public",
+)
 
 
 class Notification(Base):
@@ -42,7 +49,7 @@ class Notification(Base):
         ForeignKey("profiles.id", ondelete="CASCADE"),
         nullable=False,
     )
-    kind: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(NOTIFICATION_KIND_ENUM, nullable=False)
     # Nullable: `follow` notifications carry no post; `like` / `comment` do.
     post_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
