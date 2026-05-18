@@ -213,6 +213,8 @@ Use these — do NOT re-invent inline styles for primitives:
 
 Backend (FastAPI on `:8000`):
 
+**Core (Phase 1)**
+
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | GET | `/health` | – | Liveness |
@@ -220,15 +222,45 @@ Backend (FastAPI on `:8000`):
 | GET | `/reference` (+ `/levels`, `/subjects`, `/regions`) | – | Curriculum data |
 | POST | `/profiles` | required | Onboarding |
 | GET / PATCH | `/profiles/me` | required | Own profile |
-| GET | `/profiles/{id}` | – | Public read |
-| GET | `/posts` | optional | Feed: `?subject=`, `?level=`, `?region=`, `?author_id=`, `?q=`, `?limit=`, `?offset=` |
-| POST | `/posts` | required | Create (requires profile) |
-| GET | `/posts/{id}` | optional | Single post |
-| PATCH / DELETE | `/posts/{id}` | required | Own only |
-| POST | `/posts/{id}/like` | required | Toggle — returns `{liked, likes_count}` |
+| GET | `/profiles/{id}` | – | Public read (now returns followers_count, following_count, following, ai_credits_remaining, is_admin) |
+| GET | `/profiles` | optional | **1.5.E** People search: `?q=&subject=&level=&region=&school=&limit=&offset=` |
+| GET | `/posts` | optional | Feed: `?subject=`, `?level=`, `?region=`, `?author_id=`, `?q=` (min_length=1), `?scope=all\|contacts`, `?limit=`, `?offset=` |
+| POST | `/posts` | required | Create. Accepts `attachment_urls[]` (max 4), `is_draft` |
+| GET | `/posts/{id}` | optional | Single post (eager-loads author + attachments) |
+| PATCH / DELETE | `/posts/{id}` | required | Own only. PATCH accepts `is_draft` (publishes a draft when true→false) |
+| POST | `/posts/{id}/like` | required | **1.5.C** Toggle — body `{kind?: like\|heart\|bravo\|inspiring\|same\|applause}`. Returns `{liked, likes_count, kind, reactions_summary}` |
+| GET | `/posts/{id}/reactions` | optional | **1.5.D** Paged reactor list: `?kind=&limit=&offset=` |
 | GET | `/posts/{id}/comments` | – | Paged comments |
 | POST | `/posts/{id}/comments` | required | Add comment |
 | DELETE | `/comments/{id}` | required | Own only |
+
+**Phase 1.5**
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST / DELETE | `/profiles/{id}/follow` | required | **1.5.E** Idempotent toggle. Returns `{following, followers_count, following_count}` |
+| GET | `/profiles/{id}/followers` | optional | **1.5.E** Paged followers |
+| GET | `/profiles/{id}/following` | optional | **1.5.E** Paged followees |
+| GET | `/me/notifications` | required | **1.5.F** Paged `?limit=&offset=` |
+| GET | `/me/notifications/unread-count` | required | **1.5.F** `{count}` |
+| POST | `/me/notifications/{id}/read` | required | **1.5.F** Mark single |
+| POST | `/me/notifications/read-all` | required | **1.5.F** Mark all, returns count |
+| GET / POST | `/me/conversations` | required | **1.5.I** GET = paged list; POST = get-or-create with `{other_id}` |
+| GET | `/me/conversations/unread-count` | required | **1.5.I** `{count}` |
+| GET / POST | `/conversations/{id}/messages` | required | **1.5.I** GET marks read as side effect |
+| POST | `/posts/{id}/bookmark` | required | **1.5.H** Idempotent toggle |
+| GET | `/me/bookmarks` | required | **1.5.H** Paged own bookmarks |
+| GET | `/me/drafts` | required | **1.5.J** Paged own drafts |
+
+**Phase 2 (AI + admin)**
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/ai/credits` | required | **2.A** `{credits_remaining}` |
+| POST | `/ai/smart-prep` | required | **2.A** Body `{subject, level, chapitre, format, additional_context?}` → `{title, body, credits_remaining}`. Atomic credit decrement + refund on failure. |
+| GET | `/admin/users` | admin | **2.C** `?q=&limit=&offset=` paged AdminUserOut |
+| GET | `/admin/users/{id}` | admin | **2.C** Detail |
+| POST | `/admin/users/{id}/credits` | admin | **2.C** Top-up body `{amount}` (1-100), inserts audit row |
 
 Frontend routes (Next.js on `:3010`):
 

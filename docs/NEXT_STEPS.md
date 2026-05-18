@@ -17,23 +17,23 @@
 
 **Order of execution (dep-aware, with parallelism strategy):**
 
-| Stage | Work | Parallel-safe? |
+| Stage | Work | Status |
 |---|---|---|
-| Stage 0 — NOW | Eyeball wave 1+2+3 via Playwright; user runs `0002_profile_levels.sql` in Supabase; optional Phase 0 hygiene cleanup batch | hygiene = parallel |
-| Stage 1a | **1.5.A** Public post detail UX + overlay (already structurally in place from wave 2) | leaf — solo |
-| Stage 1b | **1.5.B** Avatar upload (new Supabase Storage bucket + signed upload + `<Image>` swap on every avatar surface) | parallel-safe with 1a |
-| Stage 1c | **1.5.G** Image attachments on posts | parallel-safe with 1a/1b |
-| Stage 1d | **1.5.J** Drafts (depends on Option A visibility — now confirmed) | parallel-safe with 1a/1b/1c |
-| Stage 2 | **1.5.C** Reactions beyond ❤ → **1.5.D** Who-liked list | sequential within branch (D consumes C's reaction kinds) |
-| Stage 3 | **1.5.E** Follow + people-search (`/profiles?q=`) | independent of 1.5.A-D |
-| Stage 4 | **1.5.F** Notifications + **1.5.I** Direct messages | parallel with each other, both gated on 1.5.E |
-| Stage 5 | **1.5.H** Bookmarks + profile tabs system | leaf — solo |
-| Stage 6 | **2.0.A + 2.0.B** Phase 2 prep placeholders | leaf — solo |
-| Stage 7 | **1.5.K** Mobile polish + PWA install prompt + bottom-tab "+" affordance if owner reopens that decision | leaf — solo |
-| Stage 8 | **2.A** Smart Prep first AI feature E2E (inference + UX, no textbook RAG yet) | independent — ✅ shipped 2026-05-16 |
-| Stage 9 | **2.C** Admin panel (users dashboard + role auth + future textbook upload UI) | independent — buildable now, gates 2.B's PDF-upload surface |
-| Stage 10 | **2.B** Textbook ingestion (PDF → chunked → embedded in pgvector → retrieval splice in `ai.service.generate`) | gated on legal answer re: textbook IP per ROADMAP §Phase 2 + on Stage 9 admin UI |
-| Stage 11 | **v1 launch readiness** — hygiene punch list closed, Lighthouse pass, final E2E walkthrough | sequential |
+| Stage 0 | Eyeball wave 1+2+3 via Playwright; run `0002_profile_levels.sql`; Phase 0 hygiene cleanup batch | ✅ shipped 2026-05-16 |
+| Stage 1a | **1.5.A** Public post detail UX + overlay + sitemap.ts + robots.ts | ✅ shipped |
+| Stage 1b | **1.5.B** Avatar upload + Supabase Storage `avatars` bucket | ✅ shipped (migration 0003) |
+| Stage 1c | **1.5.G** Image attachments on posts (max 4, downscale 2000px) | ✅ shipped (migration 0004) |
+| Stage 1d | **1.5.J** Drafts (is_draft + published_at) | ✅ shipped (migration 0005) |
+| Stage 2 | **1.5.C** Reactions (6 kinds) → **1.5.D** Who-reacted modal | ✅ shipped (migration 0006) |
+| Stage 3 | **1.5.E** Follow + people-search + feed scope toggle | ✅ shipped (migration 0007) |
+| Stage 4 | **1.5.F** Notifications (sentence-form) + **1.5.I** DMs (1-to-1 RLS-gated) | ✅ shipped (migrations 0008, 0009) |
+| Stage 5 | **1.5.H** Bookmarks + "Mes ressources" 3rd profile tab | ✅ shipped (migration 0010) |
+| Stage 6 | **2.0.A + 2.0.B** Phase 2 prep placeholders | ✅ shipped (in waves 1-2) |
+| Stage 7 | **1.5.K** PWA install + mobile polish + composer FAB | ✅ shipped 2026-05-16 |
+| Stage 8 | **2.A** Smart Prep AI E2E (GitHub Models, gpt-4o-mini default, 5 free credits) | ✅ shipped 2026-05-18 (migration 0011) |
+| Stage 9 | **2.C** Admin panel (users + credit top-up + audit log) | ✅ shipped 2026-05-18 (migration 0012) |
+| **Stage 10** | **2.B** Textbook ingestion (pgvector RAG, retrieval splice in `ai.service.generate`) | ⏸️ **gated**: owner's legal answer on IP + owner-provided PDFs |
+| **Stage 11** | **v1 launch readiness** — slowapi re-enable, Lighthouse, proper PWA icons, profile banner nit, mobile re-audit | ⏳ next |
 
 **Working rules during this run (don't break):**
 
