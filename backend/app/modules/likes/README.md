@@ -8,6 +8,7 @@ Records a teacher's reaction to a post. One reaction per (user, post) — switch
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | POST | `/posts/{post_id}/like` | required | Toggle / switch. Body `{ "kind": "<reaction>" }` (optional). Returns `LikeResponse`. |
+| GET  | `/posts/{post_id}/reactions` | optional | Paginated reactor list (Phase 1.5.D). Query: `kind=` (one of `like/heart/bravo/inspiring/same/applause`, optional), `limit=` (default 20, max 50), `offset=` (default 0, max 10000). Returns `Page[ReactorOut]`. Newest reactor first. |
 
 ### Request — `LikePayload`
 
@@ -35,11 +36,39 @@ Records a teacher's reaction to a post. One reaction per (user, post) — switch
 | `X` | `X` | DELETE → `liked=false`, `kind=null` (same kind toggles off) |
 | `X` | `Y` | UPDATE kind to `Y` → `liked=true`, `kind=Y` |
 
+### Response — `Page[ReactorOut]` (GET `/posts/{post_id}/reactions`)
+
+```jsonc
+{
+  "items": [
+    {
+      "author": {
+        "id": "5f1c…",
+        "full_name": "Khadija Ben Salah",
+        "school": "Collège Ibn Khaldoun, La Marsa",
+        "avatar_url": "https://…/avatars/5f1c.jpg"
+      },
+      "kind": "bravo",
+      "created_at": "2026-05-18T09:14:22.103Z"
+    }
+  ],
+  "total": 17,
+  "limit": 20,
+  "offset": 0,
+  "has_more": false
+}
+```
+
 ## Data
 - `models.Like.kind: str` mirrors the Postgres enum `public.reaction_kind` (`like, heart, bravo, inspiring, same, applause`). DB column has `not null default 'like'` so legacy inserts without an explicit kind still work.
 - `models.Like` keeps the `(post_id, user_id)` UNIQUE constraint — one reaction per teacher per post, regardless of kind.
 - `schemas.ReactionKind` is the Pydantic `Literal` source-of-truth at the API edge. Mirrors the frontend `ReactionKind` union in `types/api.ts` and the constants in `features/posts/reactions.ts` — keep all three in sync.
+- `schemas.ReactorOut = { author: AuthorMini, kind: ReactionKind, created_at: datetime }` — one row in the reactor list. `AuthorMini` is re-exported from `posts.schemas`.
 - ON DELETE CASCADE from both `posts` and `auth.users`.
+
+## Repository
+
+- `list_reactors(db, *, post_id, kind, limit, offset) -> (rows, total)` — joins `Like` → `Profile` on `Profile.id == Like.user_id` (Like.user_id is a bare UUID, NOT a mapped FK on the ORM, so we attach the joined profile to each Like as `like.author` for the service to consume). ORDER BY `created_at DESC`. `total` is the unpaginated count under the same filter.
 
 ## Dependencies
 - `posts.service.get_or_404` for existence check

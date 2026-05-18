@@ -3,8 +3,11 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pagination import Page
+from app.modules.likes import repository
 from app.modules.likes.models import Like
-from app.modules.likes.schemas import LikeResponse, ReactionKind
+from app.modules.likes.schemas import LikeResponse, ReactionKind, ReactorOut
+from app.modules.posts.schemas import AuthorMini
 from app.modules.posts.service import get_or_404 as get_post_or_404
 
 
@@ -68,4 +71,42 @@ async def toggle(
         likes_count=total,
         kind=current_kind,
         reactions_summary=summary,
+    )
+
+
+async def list_reactors(
+    db: AsyncSession,
+    *,
+    post_id: uuid.UUID,
+    kind: ReactionKind | None,
+    limit: int,
+    offset: int,
+) -> Page[ReactorOut]:
+    """Phase 1.5.D — powers the "who reacted" modal.
+
+    Verifies the post exists (404 otherwise), fetches reactors newest-first,
+    optionally filtered by kind, and wraps the result in `Page[ReactorOut]`.
+    No auth required — reactions are public state, mirroring the public
+    `GET /posts/{id}` surface.
+    """
+    await get_post_or_404(db, post_id)
+
+    rows, total = await repository.list_reactors(
+        db, post_id=post_id, kind=kind, limit=limit, offset=offset
+    )
+
+    items = [
+        ReactorOut(
+            author=AuthorMini.model_validate(row.author),  # type: ignore[attr-defined]
+            kind=row.kind,  # type: ignore[arg-type]
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
+    return Page[ReactorOut](
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+        has_more=offset + len(items) < total,
     )

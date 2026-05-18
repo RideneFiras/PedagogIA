@@ -22,6 +22,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { Post, ReactionKind } from "@/types/api";
 
 import { ReactionPicker } from "@/features/posts/reaction-picker";
+import { ReactionsModal } from "@/features/posts/reactions-modal";
 import {
   DEFAULT_REACTION,
   REACTION_META,
@@ -207,6 +208,15 @@ export function PostCard({
   const totalCount = totalReactions(post.reactions_summary) || post.likes_count;
   const topKinds = topReactionKinds(post.reactions_summary, 3);
 
+  // ──── Who-reacted modal (Phase 1.5.D) ──────────────────────────────────────
+  const [reactorsOpen, setReactorsOpen] = useState(false);
+  const openReactors = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (totalCount === 0) return;
+    setReactorsOpen(true);
+  };
+
   const onDeletePost = async () => {
     if (busy) return;
     if (!window.confirm("Supprimer cette publication ? Cette action est définitive.")) {
@@ -365,24 +375,28 @@ export function PostCard({
             onDismiss={() => setPickerOpen(false)}
           />
         </div>
-        {topKinds.length > 0 && (
-          <span
-            aria-label={`Réactions : ${topKinds
-              .map((k) => REACTION_META[k].label)
-              .join(", ")}`}
-            className="hidden sm:inline-flex items-center -space-x-1 ml-1 pointer-events-none"
+        {totalCount > 0 && (
+          <button
+            type="button"
+            onClick={openReactors}
+            aria-label="Voir qui a réagi"
+            className="inline-flex items-center gap-1 ml-1 rounded-full px-2 py-1 text-caption text-text-muted hover:text-white hover:bg-white/5 transition-colors min-h-[44px] sm:min-h-0"
           >
-            {topKinds.map((k) => (
-              <span
-                key={k}
-                aria-hidden
-                className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-2 border border-bg text-[12px] leading-none"
-                title={REACTION_META[k].label}
-              >
-                {REACTION_META[k].emoji}
+            {topKinds.length > 0 && (
+              <span aria-hidden className="inline-flex items-center -space-x-1">
+                {topKinds.map((k) => (
+                  <span
+                    key={k}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-2 border border-bg text-[12px] leading-none"
+                    title={REACTION_META[k].label}
+                  >
+                    {REACTION_META[k].emoji}
+                  </span>
+                ))}
               </span>
-            ))}
-          </span>
+            )}
+            <span className="hidden sm:inline">{totalCount}</span>
+          </button>
         )}
         <Link
           href={`/app/posts/${post.id}`}
@@ -415,6 +429,13 @@ export function PostCard({
             : `${post.comments_count} commentaires`}
         </Link>
       )}
+
+      <ReactionsModal
+        postId={post.id}
+        open={reactorsOpen}
+        onClose={() => setReactorsOpen(false)}
+        summary={post.reactions_summary ?? {}}
+      />
     </article>
   );
 }

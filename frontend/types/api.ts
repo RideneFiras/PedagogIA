@@ -85,3 +85,11 @@ export type Page<T> = {
   offset: number;
   has_more: boolean;
 };
+
+// Phase 1.5.D — one row in the "who reacted" modal. Mirrors `ReactorOut`
+// in `backend/app/modules/likes/schemas.py`.
+export type Reactor = {
+  author: AuthorMini;
+  kind: ReactionKind;
+  created_at: string;
+};

@@ -1,6 +1,9 @@
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.modules.posts.schemas import AuthorMini
 
 # Source-of-truth list for reaction kinds at the API edge. Mirrors the
 # Postgres enum `public.reaction_kind` and the frontend `REACTION_KINDS`
@@ -36,3 +39,19 @@ class LikeResponse(BaseModel):
     # Per-kind counts, e.g. `{"like": 12, "heart": 3, "bravo": 1}`. Missing
     # kinds are absent (rather than zero) so the wire payload stays compact.
     reactions_summary: dict[str, int] = Field(default_factory=dict)
+
+
+class ReactorOut(BaseModel):
+    """One row in the "who reacted" modal — Phase 1.5.D.
+
+    `author` is the reactor's public `AuthorMini` (id / full_name / school /
+    avatar_url); `kind` is the reactor's chosen reaction; `created_at` is
+    when they reacted (used by the frontend to surface "il y a 2 h" hints
+    even though the v1 modal only orders by it).
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    author: AuthorMini
+    kind: ReactionKind
+    created_at: datetime

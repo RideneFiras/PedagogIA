@@ -31,6 +31,7 @@ import type {
 
 import { CommentsThread } from "@/features/comments/comments-thread";
 import { ReactionPicker } from "@/features/posts/reaction-picker";
+import { ReactionsModal } from "@/features/posts/reactions-modal";
 import {
   DEFAULT_REACTION,
   REACTION_META,
@@ -272,6 +273,15 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
   const totalCount = totalReactions(post.reactions_summary) || post.likes_count;
   const topKinds = topReactionKinds(post.reactions_summary, 3);
 
+  // ──── Who-reacted modal (Phase 1.5.D) ──────────────────────────────────────
+  const [reactorsOpen, setReactorsOpen] = useState(false);
+  const openReactors = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (totalCount === 0) return;
+    setReactorsOpen(true);
+  };
+
   const onCommentsCountChange = (count: number) => {
     setPost((p) => ({ ...p, comments_count: count }));
   };
@@ -491,24 +501,28 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
                   />
                 )}
               </div>
-              {topKinds.length > 0 && (
-                <span
-                  aria-label={`Réactions : ${topKinds
-                    .map((k) => REACTION_META[k].label)
-                    .join(", ")}`}
-                  className="hidden sm:inline-flex items-center -space-x-1 ml-1 pointer-events-none"
+              {totalCount > 0 && (
+                <button
+                  type="button"
+                  onClick={openReactors}
+                  aria-label="Voir qui a réagi"
+                  className="inline-flex items-center gap-1 ml-1 rounded-full px-2 py-1 text-caption text-text-muted hover:text-white hover:bg-white/5 transition-colors min-h-[44px] sm:min-h-0"
                 >
-                  {topKinds.map((k) => (
-                    <span
-                      key={k}
-                      aria-hidden
-                      className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-2 border border-bg text-[12px] leading-none"
-                      title={REACTION_META[k].label}
-                    >
-                      {REACTION_META[k].emoji}
+                  {topKinds.length > 0 && (
+                    <span aria-hidden className="inline-flex items-center -space-x-1">
+                      {topKinds.map((k) => (
+                        <span
+                          key={k}
+                          className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-2 border border-bg text-[12px] leading-none"
+                          title={REACTION_META[k].label}
+                        >
+                          {REACTION_META[k].emoji}
+                        </span>
+                      ))}
                     </span>
-                  ))}
-                </span>
+                  )}
+                  <span className="hidden sm:inline">{totalCount}</span>
+                </button>
               )}
               <span className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-text-muted min-h-[44px] sm:min-h-0">
                 <MessageSquare className="w-4 h-4" />
@@ -574,6 +588,13 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
       {isAnon && overlayVisible && (
         <SignUpOverlay onDismiss={dismissOverlay} postId={post.id} />
       )}
+
+      <ReactionsModal
+        postId={post.id}
+        open={reactorsOpen}
+        onClose={() => setReactorsOpen(false)}
+        summary={post.reactions_summary ?? {}}
+      />
     </div>
   );
 }

@@ -6,7 +6,10 @@ from slowapi.errors import RateLimitExceeded
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.modules.comments.router import router as comments_router
-from app.modules.likes.router import router as likes_router
+from app.modules.likes.router import (
+    reactors_router as likes_reactors_router,
+    router as likes_router,
+)
 from app.modules.meta.router import router as meta_router
 from app.modules.posts.router import router as posts_router
 from app.modules.posts.router import drafts_router as posts_drafts_router
@@ -88,4 +91,5 @@ app.include_router(profiles_router)
 app.include_router(posts_router)
 app.include_router(posts_drafts_router)
 app.include_router(likes_router)
+app.include_router(likes_reactors_router)
 app.include_router(comments_router)
