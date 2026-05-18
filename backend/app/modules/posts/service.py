@@ -39,6 +39,10 @@ def _to_out(row: dict) -> PostOut:
         likes_count=row["likes_count"],
         comments_count=row["comments_count"],
         liked_by_me=row["liked_by_me"],
+        # Phase 1.5.C — may be absent on legacy / drafts paths that bypass
+        # `hydrate_one`; default to empty / null in that case.
+        reactions_summary=row.get("reactions_summary", {}),
+        my_reaction=row.get("my_reaction"),
         attachments=attachments,
     )
 
@@ -188,6 +192,10 @@ async def list_my_drafts(
                 likes_count=0,
                 comments_count=0,
                 liked_by_me=False,
+                # Drafts can't carry reactions (never public). Explicit empties
+                # keep the wire shape uniform across feed / drafts / detail.
+                reactions_summary={},
+                my_reaction=None,
                 attachments=attachments,
             )
         )

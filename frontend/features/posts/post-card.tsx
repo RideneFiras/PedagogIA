@@ -9,7 +9,6 @@ import {
   BookOpen,
   Bookmark,
   GraduationCap,
-  Heart,
   MapPin,
   MessageSquare,
   MoreHorizontal,
@@ -20,9 +19,49 @@ import {
 import { Avatar } from "@/components/ui/Avatar";
 import { api } from "@/lib/api/client";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import type { Post } from "@/types/api";
+import type { Post, ReactionKind } from "@/types/api";
 
+import { ReactionPicker } from "@/features/posts/reaction-picker";
+import {
+  DEFAULT_REACTION,
+  REACTION_META,
+  topReactionKinds,
+  totalReactions,
+} from "@/features/posts/reactions";
 import { ShareButton } from "@/features/posts/share-button";
+
+const LONG_PRESS_MS = 500;
+const HOVER_OPEN_MS = 200;
+
+type LikeResponse = {
+  liked: boolean;
+  likes_count: number;
+  kind: ReactionKind | null;
+  reactions_summary: Record<string, number>;
+};
+
+function applyOptimistic(
+  post: Post,
+  nextKind: ReactionKind | null,
+): Post {
+  const prev = post.my_reaction ?? null;
+  const summary: Record<string, number> = { ...(post.reactions_summary ?? {}) };
+  if (prev && prev !== nextKind) {
+    summary[prev] = Math.max(0, (summary[prev] ?? 0) - 1);
+    if (summary[prev] === 0) delete summary[prev];
+  }
+  if (nextKind && nextKind !== prev) {
+    summary[nextKind] = (summary[nextKind] ?? 0) + 1;
+  }
+  const total = Object.values(summary).reduce((a, b) => a + b, 0);
+  return {
+    ...post,
+    my_reaction: nextKind,
+    liked_by_me: nextKind !== null,
+    likes_count: total,
+    reactions_summary: summary,
+  };
+}
 
 type Props = {
   post: Post;
@@ -63,34 +102,110 @@ export function PostCard({
 
   const openDetail = () => router.push(`/app/posts/${post.id}`);
 
-  const toggleLike = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+  // ──── Reactions (Phase 1.5.C) ──────────────────────────────────────────────
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFired = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current) clearTimeout(longPressTimer.current);
+      if (hoverOpenTimer.current) clearTimeout(hoverOpenTimer.current);
+    };
+  }, []);
+
+  const sendReaction = async (next: ReactionKind | null) => {
     if (busy) return;
     setBusy(true);
 
-    const optimistic: Post = {
-      ...post,
-      liked_by_me: !post.liked_by_me,
-      likes_count: post.likes_count + (post.liked_by_me ? -1 : 1),
-    };
-    onUpdate(optimistic);
+    const snapshot = post;
+    // For "remove reaction" we POST the same kind again — backend toggles off.
+    // For "switch to next kind" we POST the new kind.
+    const wireKind = next ?? snapshot.my_reaction ?? DEFAULT_REACTION;
+    onUpdate(applyOptimistic(snapshot, next));
 
     try {
-      const res = await api<{ liked: boolean; likes_count: number }>(
-        `/posts/${post.id}/like`,
-        { method: "POST", auth: true },
-      );
+      const res = await api<LikeResponse>(`/posts/${snapshot.id}/like`, {
+        method: "POST",
+        auth: true,
+        body: { kind: wireKind },
+      });
       onUpdate({
-        ...post,
+        ...snapshot,
         liked_by_me: res.liked,
         likes_count: res.likes_count,
+        my_reaction: res.kind,
+        reactions_summary: res.reactions_summary,
       });
     } catch {
-      onUpdate(post);
+      onUpdate(snapshot);
     } finally {
       setBusy(false);
     }
   };
+
+  const onPrimaryClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    // Suppress the click that synthesises after a long-press fires.
+    if (longPressFired.current) {
+      longPressFired.current = false;
+      return;
+    }
+    // Toggle: if reacted → un-react; if not → react with current default.
+    const current = post.my_reaction ?? null;
+    const next: ReactionKind | null =
+      current === null ? DEFAULT_REACTION : null;
+    sendReaction(next);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    // Only arm long-press on the primary pointer button or touch / pen.
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    longPressFired.current = false;
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = setTimeout(() => {
+      longPressFired.current = true;
+      setPickerOpen(true);
+    }, LONG_PRESS_MS);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const onPointerEnter = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    if (hoverOpenTimer.current) clearTimeout(hoverOpenTimer.current);
+    hoverOpenTimer.current = setTimeout(() => setPickerOpen(true), HOVER_OPEN_MS);
+  };
+
+  const onPointerLeave = (e: React.PointerEvent) => {
+    cancelLongPress();
+    if (e.pointerType !== "mouse") return;
+    if (hoverOpenTimer.current) {
+      clearTimeout(hoverOpenTimer.current);
+      hoverOpenTimer.current = null;
+    }
+  };
+
+  const handlePick = (kind: ReactionKind) => {
+    setPickerOpen(false);
+    // If the user picks their already-selected kind from the panel, treat as
+    // a toggle-off — matches the backend's same-kind-deletes semantics.
+    const next: ReactionKind | null =
+      post.my_reaction === kind ? null : kind;
+    sendReaction(next);
+  };
+
+  const currentKind = post.my_reaction ?? null;
+  const currentMeta = currentKind ? REACTION_META[currentKind] : null;
+  const totalCount = totalReactions(post.reactions_summary) || post.likes_count;
+  const topKinds = topReactionKinds(post.reactions_summary, 3);
 
   const onDeletePost = async () => {
     if (busy) return;
@@ -204,25 +319,71 @@ export function PostCard({
 
       {/* Actions */}
       <div className="flex items-center gap-1 pt-3 border-t border-white/5">
-        <button
-          type="button"
-          onClick={toggleLike}
-          disabled={busy}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all min-h-[44px] sm:min-h-0 ${
-            post.liked_by_me
-              ? "text-primary bg-primary/10"
-              : "text-text-muted hover:text-white hover:bg-white/5"
-          } disabled:opacity-60`}
-          aria-pressed={post.liked_by_me}
-          aria-label={post.liked_by_me ? "Je n'aime plus" : "J'aime"}
+        <div
+          className="relative"
+          onPointerLeave={onPointerLeave}
         >
-          <Heart
-            className={`w-4 h-4 transition-transform ${post.liked_by_me ? "scale-110" : ""}`}
-            fill={post.liked_by_me ? "currentColor" : "none"}
-            strokeWidth={2}
+          <button
+            type="button"
+            onClick={onPrimaryClick}
+            onPointerDown={onPointerDown}
+            onPointerUp={cancelLongPress}
+            onPointerCancel={cancelLongPress}
+            onPointerEnter={onPointerEnter}
+            disabled={busy}
+            aria-pressed={currentKind !== null}
+            aria-haspopup="menu"
+            aria-expanded={pickerOpen}
+            aria-label={
+              currentKind
+                ? `Réaction actuelle : ${REACTION_META[currentKind].label}. Appui long pour changer.`
+                : "J'aime. Appui long pour choisir une autre réaction."
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all min-h-[44px] sm:min-h-0 select-none ${
+              currentKind
+                ? "text-primary bg-primary/10"
+                : "text-text-muted hover:text-white hover:bg-white/5"
+            } disabled:opacity-60`}
+          >
+            {currentMeta ? (
+              <span aria-hidden className="text-base leading-none">
+                {currentMeta.emoji}
+              </span>
+            ) : (
+              <span aria-hidden className="text-base leading-none">
+                👍
+              </span>
+            )}
+            <span>
+              {currentMeta ? currentMeta.label : "J'aime"}
+              {totalCount > 0 ? ` · ${totalCount}` : ""}
+            </span>
+          </button>
+          <ReactionPicker
+            open={pickerOpen}
+            onPick={handlePick}
+            onDismiss={() => setPickerOpen(false)}
           />
-          <span>J'aime{post.likes_count > 0 ? ` · ${post.likes_count}` : ""}</span>
-        </button>
+        </div>
+        {topKinds.length > 0 && (
+          <span
+            aria-label={`Réactions : ${topKinds
+              .map((k) => REACTION_META[k].label)
+              .join(", ")}`}
+            className="hidden sm:inline-flex items-center -space-x-1 ml-1 pointer-events-none"
+          >
+            {topKinds.map((k) => (
+              <span
+                key={k}
+                aria-hidden
+                className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-2 border border-bg text-[12px] leading-none"
+                title={REACTION_META[k].label}
+              >
+                {REACTION_META[k].emoji}
+              </span>
+            ))}
+          </span>
+        )}
         <Link
           href={`/app/posts/${post.id}`}
           className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-text-muted hover:text-white hover:bg-white/5 transition-colors min-h-[44px] sm:min-h-0"

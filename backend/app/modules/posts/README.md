@@ -21,10 +21,10 @@ Pagination via `?limit=` (≤50) + `?offset=` (≤10_000). Response is `Page[Pos
 ## Data
 - `models.Post` — `author_id` FK to `profiles(id)`, ON DELETE CASCADE. `is_draft: bool` (default false) + `published_at: datetime | None` (set on first publish; stays null while a draft). Partial index `posts_is_draft_idx` on `(is_draft, author_id, created_at desc) where is_draft = true` powers the drafts listing.
 - `models.PostAttachment` — `post_id` FK to `posts(id)` ON DELETE CASCADE, `url` (≤ 500), `position` (smallint). Eager-loaded via `lazy="selectin"`, ordered by `position`.
-- `schemas.PostOut` includes flattened `AuthorMini`, `likes_count`, `comments_count`, `liked_by_me`, plus `attachments: list[AttachmentOut]`
+- `schemas.PostOut` includes flattened `AuthorMini`, `likes_count`, `comments_count`, `liked_by_me`, plus `attachments: list[AttachmentOut]`. **Phase 1.5.C** added `reactions_summary: dict[str, int]` (per-kind counts, e.g. `{"like": 12, "heart": 3}`; missing kinds = 0) and `my_reaction: str | None` (the viewer's current reaction kind, or null if none / anon). `liked_by_me` + `likes_count` stay in the payload as the back-compat aliases for legacy clients.
 - `PostCreate.attachment_urls: list[str]` (max **4** entries, each ≤ 500 chars) — uploaded direct-to-Supabase by the frontend, backend just persists the URLs
 - `PostUpdate.attachment_urls: list[str] | None` — `None` leaves attachments alone; an empty list wipes them; any non-empty list replaces wholesale
-- `repository.list_feed` builds the feed with two count-subqueries (`likes`, `comments`) + a `liked-by-me` subquery for the viewer, single round trip (no N+1)
+- `repository.list_feed` builds the feed with two count-subqueries (`likes`, `comments`) + a `liked-by-me` subquery for the viewer, single round trip (no N+1). Phase 1.5.C adds two extra batched aggregations over the **page's** post ids: `reactions_summaries_for_posts` (per-kind counts, indexed by `likes_post_kind_idx`) and `my_reactions_for_posts` (viewer's reaction kind per post). Bounded by `limit ≤ 50` so still effectively constant-time per request.
 
 ## Dependencies
 - `profiles.repository` to assert the author has a profile (POST blocker)
@@ -34,7 +34,7 @@ Pagination via `?limit=` (≤50) + `?offset=` (≤10_000). Response is `Page[Pos
 
 ## Conventions / gotchas
 - `repository.list_feed` joins **the author's `region`** (not a post column), so `?region=` filters by author location, not post.
-- `repository.hydrate_one` exists to enrich a single post after create/update — keep it in sync if you add new count fields.
+- `repository.hydrate_one` exists to enrich a single post after create/update — keep it in sync if you add new count fields. As of 1.5.C it also computes `reactions_summary` (per-kind aggregation) and `my_reaction` (viewer's kind) so a freshly-created or freshly-patched post returns the same shape as a feed row.
 - Free-text search uses `lower(title) LIKE` + `lower(body) LIKE` — fine for MVP, swap for FTS later.
 - `optional_user` dependency in `router.py` returns `None` on invalid token so anon callers see public posts without `liked_by_me`.
 - Rate-limited via slowapi (see backend/app/main.py for limits).

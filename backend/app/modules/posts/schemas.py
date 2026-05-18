@@ -106,6 +106,13 @@ class PostOut(PostBase):
     likes_count: int
     comments_count: int
     liked_by_me: bool
+    # Phase 1.5.C — reactions beyond "like". `reactions_summary` is per-kind
+    # counts (`{"like": 12, "heart": 3, ...}`); `my_reaction` is the viewer's
+    # current reaction kind on this post, or null if none. Both default empty
+    # / null so a viewer that has no reaction reads cleanly. `liked_by_me` +
+    # `likes_count` stay in the payload for backward compat with old clients.
+    reactions_summary: dict[str, int] = Field(default_factory=dict)
+    my_reaction: str | None = None
     attachments: list[AttachmentOut] = Field(default_factory=list)
     is_draft: bool = False
     published_at: datetime | None = None

@@ -38,6 +38,17 @@ export type PostAttachment = {
   position: number;
 };
 
+// Phase 1.5.C — reaction kinds. Mirrors the Postgres enum `public.reaction_kind`
+// and the backend `ReactionKind` Literal in `app/modules/likes/schemas.py`.
+// Keep all three in sync.
+export type ReactionKind =
+  | "like"
+  | "heart"
+  | "bravo"
+  | "inspiring"
+  | "same"
+  | "applause";
+
 export type Post = {
   id: string;
   title: string;
@@ -48,6 +59,10 @@ export type Post = {
   likes_count: number;
   comments_count: number;
   liked_by_me: boolean;
+  // Phase 1.5.C — per-kind counts (missing kinds = 0) + viewer's current
+  // reaction. Optional / nullable so legacy responses still typecheck.
+  reactions_summary?: Record<string, number>;
+  my_reaction?: ReactionKind | null;
   attachments: PostAttachment[];
   is_draft: boolean;
   published_at: string | null;

@@ -2,9 +2,13 @@
 
 The query in `list_feed` precomputes likes_count, comments_count, and
 liked_by_me in a single round trip via subqueries / left joins — avoids N+1.
+The per-kind reactions_summary + my_reaction are computed in a second pass
+across the page's post ids (one extra round trip, not N+1), then folded back
+into each row.
 """
 
 import uuid
+from collections import defaultdict
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -66,6 +70,45 @@ def _liked_by_subq(user_id: uuid.UUID):
     )
 
 
+async def _reactions_summaries_for_posts(
+    db: AsyncSession, post_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, int]]:
+    """One round trip → `{post_id: {kind: count, ...}}` for the given page.
+
+    Indexed by `likes_post_kind_idx (post_id, kind)`. Empty dict per post that
+    has no rows is the caller's responsibility (defaults to `{}`).
+    """
+    if not post_ids:
+        return {}
+    stmt = (
+        select(Like.post_id, Like.kind, func.count(Like.id))
+        .where(Like.post_id.in_(post_ids))
+        .group_by(Like.post_id, Like.kind)
+    )
+    rows = (await db.execute(stmt)).all()
+    out: dict[uuid.UUID, dict[str, int]] = defaultdict(dict)
+    for post_id, kind, count in rows:
+        out[post_id][kind] = int(count)
+    return out
+
+
+async def _my_reactions_for_posts(
+    db: AsyncSession, post_ids: list[uuid.UUID], viewer_id: uuid.UUID
+) -> dict[uuid.UUID, str]:
+    """Viewer's reaction kind per post in the page, e.g. `{post_id: 'bravo'}`.
+
+    Posts the viewer has not reacted to are absent from the result.
+    """
+    if not post_ids:
+        return {}
+    stmt = (
+        select(Like.post_id, Like.kind)
+        .where(Like.user_id == viewer_id, Like.post_id.in_(post_ids))
+    )
+    rows = (await db.execute(stmt)).all()
+    return {post_id: kind for post_id, kind in rows}
+
+
 async def list_feed(
     db: AsyncSession,
     *,
@@ -125,6 +168,17 @@ async def list_feed(
 
     rows = (await db.execute(stmt)).all()
 
+    # One extra round trip each for reactions_summary + my_reaction, keyed by
+    # the actual page's post ids (NOT the whole feed). Cheap relative to the
+    # main feed query and bounded by `limit ≤ 50`.
+    page_post_ids = [post.id for post, _, _ in rows]
+    summaries = await _reactions_summaries_for_posts(db, page_post_ids)
+    my_reactions = (
+        await _my_reactions_for_posts(db, page_post_ids, viewer_id)
+        if viewer_id is not None
+        else {}
+    )
+
     items: list[dict] = []
     for post, likes_count, comments_count in rows:
         items.append(
@@ -133,6 +187,8 @@ async def list_feed(
                 "likes_count": int(likes_count),
                 "comments_count": int(comments_count),
                 "liked_by_me": post.id in liked_ids,
+                "reactions_summary": summaries.get(post.id, {}),
+                "my_reaction": my_reactions.get(post.id),
             }
         )
 
@@ -164,7 +220,7 @@ async def list_my_drafts(
 async def hydrate_one(
     db: AsyncSession, post: Post, viewer_id: uuid.UUID | None
 ) -> dict:
-    """Counts + liked-by-me for a single post (after create/update/get-by-id)."""
+    """Counts + liked-by-me + reactions for a single post (after create/update/get-by-id)."""
     likes_count = (
         await db.execute(select(func.count()).select_from(Like).where(Like.post_id == post.id))
     ).scalar_one()
@@ -173,16 +229,29 @@ async def hydrate_one(
             select(func.count()).select_from(Comment).where(Comment.post_id == post.id)
         )
     ).scalar_one()
+
+    # Per-kind reactions summary (single aggregation, single row trip).
+    summary_stmt = (
+        select(Like.kind, func.count(Like.id))
+        .where(Like.post_id == post.id)
+        .group_by(Like.kind)
+    )
+    summary_rows = (await db.execute(summary_stmt)).all()
+    reactions_summary = {kind: int(count) for kind, count in summary_rows}
+
     liked_by_me = False
+    my_reaction: str | None = None
     if viewer_id is not None:
-        exists = (
+        my_row = (
             await db.execute(
-                select(Like.id)
+                select(Like.kind)
                 .where(Like.post_id == post.id, Like.user_id == viewer_id)
                 .limit(1)
             )
         ).scalar_one_or_none()
-        liked_by_me = exists is not None
+        if my_row is not None:
+            liked_by_me = True
+            my_reaction = my_row
     # ensure author is loaded
     if post.author is None:  # pragma: no cover (joinedload usually covers it)
         await db.refresh(post, ["author"])
@@ -191,4 +260,6 @@ async def hydrate_one(
         "likes_count": int(likes_count),
         "comments_count": int(comments_count),
         "liked_by_me": liked_by_me,
+        "reactions_summary": reactions_summary,
+        "my_reaction": my_reaction,
     }
