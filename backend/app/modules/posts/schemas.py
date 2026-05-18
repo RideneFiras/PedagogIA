@@ -114,6 +114,11 @@ class PostOut(PostBase):
     # `likes_count` stay in the payload for backward compat with old clients.
     reactions_summary: dict[str, int] = Field(default_factory=dict)
     my_reaction: str | None = None
+    # Phase 1.5.H — bookmarks. True when the viewer has saved this post to
+    # their "Mes ressources" tab. Defaults to False for anon viewers (no
+    # personal state to surface). Computed in the same per-page batch as
+    # `liked_by_me`, single round trip across the feed page.
+    bookmarked_by_me: bool = False
     attachments: list[AttachmentOut] = Field(default_factory=list)
     is_draft: bool = False
     published_at: datetime | None = None

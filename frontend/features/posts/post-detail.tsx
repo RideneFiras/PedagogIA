@@ -10,6 +10,7 @@ import {
   BookmarkPlus,
   BookOpen,
   Bookmark,
+  BookmarkCheck,
   GraduationCap,
   MessageSquare,
   Search,
@@ -19,7 +20,7 @@ import {
 
 import { Avatar } from "@/components/ui/Avatar";
 import { GoogleButton } from "@/features/auth/google-button";
-import { api, ApiError } from "@/lib/api/client";
+import { api, ApiError, toggleBookmark } from "@/lib/api/client";
 import type {
   Comment,
   Page,
@@ -272,6 +273,35 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
   const currentMeta = currentKind ? REACTION_META[currentKind] : null;
   const totalCount = totalReactions(post.reactions_summary) || post.likes_count;
   const topKinds = topReactionKinds(post.reactions_summary, 3);
+
+  // ──── Bookmarks (Phase 1.5.H) ──────────────────────────────────────────────
+  // Anon viewers see the icon but a tap forces the sign-up overlay open
+  // (mirrors the reaction button's anon trap). Authenticated viewers get the
+  // optimistic toggle.
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  const isBookmarked = post.bookmarked_by_me ?? false;
+
+  const onToggleBookmark = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (isAnon) {
+      promptSignUp(e);
+      return;
+    }
+    if (bookmarkBusy) return;
+
+    const snapshot = post;
+    setBookmarkBusy(true);
+    setPost({ ...snapshot, bookmarked_by_me: !isBookmarked });
+    try {
+      const res = await toggleBookmark(snapshot.id);
+      setPost((p) => ({ ...p, bookmarked_by_me: res.bookmarked }));
+    } catch {
+      setPost(snapshot);
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
 
   // ──── Who-reacted modal (Phase 1.5.D) ──────────────────────────────────────
   const [reactorsOpen, setReactorsOpen] = useState(false);
@@ -545,12 +575,34 @@ export function PostDetail({ initialPost, initialComments, reference, viewer }: 
               )}
               <button
                 type="button"
-                disabled
-                title="Bientôt — l'enregistrement de ressources arrive"
-                aria-label="Enregistrer (bientôt)"
-                className="ml-auto inline-flex items-center justify-center w-10 h-10 rounded-lg text-text-muted/60 cursor-not-allowed"
+                onClick={onToggleBookmark}
+                disabled={bookmarkBusy}
+                aria-pressed={!isAnon && isBookmarked}
+                aria-label={
+                  isAnon
+                    ? "Enregistrer"
+                    : isBookmarked
+                      ? "Retirer des favoris"
+                      : "Enregistrer"
+                }
+                title={
+                  isAnon
+                    ? "Connecte-toi pour enregistrer"
+                    : isBookmarked
+                      ? "Retirer des favoris"
+                      : "Enregistrer dans Mes ressources"
+                }
+                className={`ml-auto inline-flex items-center justify-center w-10 h-10 rounded-lg transition-colors disabled:opacity-60 ${
+                  !isAnon && isBookmarked
+                    ? "text-primary hover:bg-primary/10"
+                    : "text-text-muted hover:text-white hover:bg-white/5"
+                }`}
               >
-                <Bookmark className="w-4 h-4" />
+                {!isAnon && isBookmarked ? (
+                  <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Bookmark className="w-4 h-4" aria-hidden="true" />
+                )}
               </button>
             </div>
           </motion.article>

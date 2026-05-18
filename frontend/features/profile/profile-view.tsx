@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Bookmark,
   GraduationCap,
   MapPin,
   Pencil,
@@ -11,6 +12,7 @@ import {
 
 import { Avatar } from "@/components/ui/Avatar";
 import { FollowButton } from "@/components/ui/FollowButton";
+import { listBookmarks } from "@/lib/api/client";
 import { avatarGradient } from "@/lib/utils/avatar";
 import type { Post, Profile, ReferenceData } from "@/types/api";
 
@@ -26,7 +28,9 @@ type Props = {
   postsCount?: number;
 };
 
-type Tab = "publications" | "about";
+type Tab = "publications" | "about" | "bookmarks";
+
+const BOOKMARKS_PAGE_SIZE = 20;
 
 const MONTHS_FR = [
   "janvier",
@@ -123,6 +127,64 @@ export function ProfileView({
 
   const onPostUpdated = (updated: Post) => {
     setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  };
+
+  /* Bookmarks — own-profile only (Phase 1.5.H) ----------------------------
+   * Fetched lazily the first time the "Mes ressources" tab is activated so
+   * a viewer who never opens it pays nothing. Pagination is "Voir plus"
+   * (Facebook idiom, mirrors the reactors modal), not infinite scroll.
+   */
+  const [bookmarks, setBookmarks] = useState<Post[]>([]);
+  const [bookmarksTotal, setBookmarksTotal] = useState(0);
+  const [bookmarksHasMore, setBookmarksHasMore] = useState(false);
+  const [bookmarksOffset, setBookmarksOffset] = useState(0);
+  const [bookmarksLoading, setBookmarksLoading] = useState(false);
+  const [bookmarksError, setBookmarksError] = useState<string | null>(null);
+  const bookmarksLoadedRef = useRef(false);
+
+  const loadBookmarksPage = useCallback(
+    async (offset: number, append: boolean) => {
+      setBookmarksLoading(true);
+      setBookmarksError(null);
+      try {
+        const page = await listBookmarks({
+          limit: BOOKMARKS_PAGE_SIZE,
+          offset,
+        });
+        setBookmarks((prev) => (append ? [...prev, ...page.items] : page.items));
+        setBookmarksTotal(page.total);
+        setBookmarksHasMore(page.has_more);
+        setBookmarksOffset(offset + page.items.length);
+      } catch {
+        setBookmarksError(
+          "Impossible de charger tes ressources pour l'instant. Réessaie.",
+        );
+      } finally {
+        setBookmarksLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (tab !== "bookmarks") return;
+    if (!isOwn) return;
+    if (bookmarksLoadedRef.current) return;
+    bookmarksLoadedRef.current = true;
+    void loadBookmarksPage(0, false);
+  }, [tab, isOwn, loadBookmarksPage]);
+
+  // Optimistic / silent removal: when a bookmarked post is un-bookmarked from
+  // the card itself, drop it from the list so the tab reflects intent.
+  const onBookmarkedPostUpdated = (updated: Post) => {
+    if (updated.bookmarked_by_me === false) {
+      setBookmarks((prev) => prev.filter((p) => p.id !== updated.id));
+      setBookmarksTotal((t) => Math.max(0, t - 1));
+      return;
+    }
+    setBookmarks((prev) =>
+      prev.map((p) => (p.id === updated.id ? updated : p)),
+    );
   };
 
   const count = postsCount ?? posts.length;
@@ -297,13 +359,27 @@ export function ProfileView({
             onClick={() => setTab("about")}
             controls="panel-about"
           />
+          {/* Phase 1.5.H — "Mes ressources" tab. Own-profile only: the
+              bookmarks list is private and bound to `auth.uid()` server-side,
+              so even if a non-owner forced the tab on they'd just hit a
+              caller-scoped endpoint with their own bookmarks. Hiding the tab
+              keeps the public profile rhythm clean. */}
+          {isOwn && (
+            <TabButton
+              label="Mes ressources"
+              badge={bookmarksTotal > 0 ? bookmarksTotal : undefined}
+              active={tab === "bookmarks"}
+              onClick={() => setTab("bookmarks")}
+              controls="panel-bookmarks"
+            />
+          )}
         </div>
 
         {/* ──────────────────────────────────────────────────────────────
             Panels
             ────────────────────────────────────────────────────────── */}
         <div className="mt-6 px-5 sm:px-0">
-          {tab === "publications" ? (
+          {tab === "publications" && (
             <section
               role="tabpanel"
               id="panel-publications"
@@ -349,7 +425,8 @@ export function ProfileView({
                 </ul>
               )}
             </section>
-          ) : (
+          )}
+          {tab === "about" && (
             <section
               role="tabpanel"
               id="panel-about"
@@ -455,6 +532,88 @@ export function ProfileView({
                   </div>
                 </dl>
               </div>
+            </section>
+          )}
+          {tab === "bookmarks" && isOwn && (
+            <section
+              role="tabpanel"
+              id="panel-bookmarks"
+              aria-labelledby="tab-bookmarks"
+            >
+              <h2 className="sr-only">Mes ressources enregistrées</h2>
+              {bookmarksError ? (
+                <div className="card p-6 text-center space-y-3">
+                  <p className="text-body text-text">{bookmarksError}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      bookmarksLoadedRef.current = false;
+                      void loadBookmarksPage(0, false);
+                    }}
+                    className="btn-outline inline-flex text-sm"
+                  >
+                    Réessayer
+                  </button>
+                </div>
+              ) : bookmarksLoading && bookmarks.length === 0 ? (
+                <p
+                  className="text-body text-text-muted text-center py-10"
+                  role="status"
+                  aria-live="polite"
+                >
+                  Chargement…
+                </p>
+              ) : bookmarks.length === 0 ? (
+                <div className="card p-8 text-center space-y-4">
+                  <div
+                    aria-hidden
+                    className="mx-auto inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary/10 text-primary"
+                  >
+                    <Bookmark className="w-6 h-6" strokeWidth={1.8} />
+                  </div>
+                  <p className="text-body text-text leading-relaxed max-w-md mx-auto">
+                    Aucune ressource enregistrée. Marque les publications
+                    utiles avec le marque-page pour les retrouver ici.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <ul className="space-y-4">
+                    {bookmarks.map((post, i) => (
+                      <motion.li
+                        key={post.id}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.45,
+                          delay: Math.min(i * 0.04, 0.24),
+                        }}
+                      >
+                        <PostCard
+                          post={post}
+                          subjectMap={subjectMap}
+                          levelMap={levelMap}
+                          onUpdate={onBookmarkedPostUpdated}
+                        />
+                      </motion.li>
+                    ))}
+                  </ul>
+                  {bookmarksHasMore && (
+                    <div className="mt-6 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void loadBookmarksPage(bookmarksOffset, true)
+                        }
+                        disabled={bookmarksLoading}
+                        className="btn-outline text-sm"
+                      >
+                        {bookmarksLoading ? "Chargement…" : "Voir plus"}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
             </section>
           )}
         </div>

@@ -8,6 +8,7 @@ import {
   BookmarkPlus,
   BookOpen,
   Bookmark,
+  BookmarkCheck,
   GraduationCap,
   MapPin,
   MessageSquare,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 
 import { Avatar } from "@/components/ui/Avatar";
-import { api } from "@/lib/api/client";
+import { api, toggleBookmark } from "@/lib/api/client";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { Post, ReactionKind } from "@/types/api";
 
@@ -207,6 +208,32 @@ export function PostCard({
   const currentMeta = currentKind ? REACTION_META[currentKind] : null;
   const totalCount = totalReactions(post.reactions_summary) || post.likes_count;
   const topKinds = topReactionKinds(post.reactions_summary, 3);
+
+  // ──── Bookmarks (Phase 1.5.H) ──────────────────────────────────────────────
+  // Decoupled from `busy` (which gates the reaction button) so a viewer can
+  // bookmark while a reaction round trip is in flight — the two actions don't
+  // contend for the same in-memory state.
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  const isBookmarked = post.bookmarked_by_me ?? false;
+
+  const onToggleBookmark = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (bookmarkBusy) return;
+
+    const snapshot = post;
+    setBookmarkBusy(true);
+    // Optimistic flip — feels instant, reverts on error.
+    onUpdate({ ...snapshot, bookmarked_by_me: !isBookmarked });
+    try {
+      const res = await toggleBookmark(snapshot.id);
+      onUpdate({ ...snapshot, bookmarked_by_me: res.bookmarked });
+    } catch {
+      onUpdate(snapshot);
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
 
   // ──── Who-reacted modal (Phase 1.5.D) ──────────────────────────────────────
   const [reactorsOpen, setReactorsOpen] = useState(false);
@@ -410,12 +437,22 @@ export function PostCard({
         <ShareButton postId={post.id} postTitle={post.title} />
         <button
           type="button"
-          disabled
-          title="Bientôt — l'enregistrement de ressources arrive"
-          aria-label="Enregistrer (bientôt)"
-          className="ml-auto inline-flex items-center justify-center w-10 h-10 rounded-lg text-text-muted/60 cursor-not-allowed"
+          onClick={onToggleBookmark}
+          disabled={bookmarkBusy}
+          aria-pressed={isBookmarked}
+          aria-label={isBookmarked ? "Retirer des favoris" : "Enregistrer"}
+          title={isBookmarked ? "Retirer des favoris" : "Enregistrer dans Mes ressources"}
+          className={`ml-auto inline-flex items-center justify-center w-10 h-10 rounded-lg transition-colors disabled:opacity-60 ${
+            isBookmarked
+              ? "text-primary hover:bg-primary/10"
+              : "text-text-muted hover:text-white hover:bg-white/5"
+          }`}
         >
-          <Bookmark className="w-4 h-4" />
+          {isBookmarked ? (
+            <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Bookmark className="w-4 h-4" aria-hidden="true" />
+          )}
         </button>
       </div>
 

@@ -191,6 +191,16 @@ async def list_feed(
         if viewer_id is not None
         else {}
     )
+    # Phase 1.5.H — bookmarked_by_me per row. One round trip across the
+    # page's post ids (no N+1), keyed by `bookmarks_user_idx`. Lazy import
+    # to avoid a posts ↔ bookmarks cycle at module load.
+    bookmarked_ids: set[uuid.UUID] = set()
+    if viewer_id is not None and page_post_ids:
+        from app.modules.bookmarks import repository as bookmarks_repository
+
+        bookmarked_ids = await bookmarks_repository.bookmarked_ids_for(
+            db, viewer_id, page_post_ids
+        )
 
     items: list[dict] = []
     for post, likes_count, comments_count in rows:
@@ -202,6 +212,7 @@ async def list_feed(
                 "liked_by_me": post.id in liked_ids,
                 "reactions_summary": summaries.get(post.id, {}),
                 "my_reaction": my_reactions.get(post.id),
+                "bookmarked_by_me": post.id in bookmarked_ids,
             }
         )
 
@@ -265,6 +276,15 @@ async def hydrate_one(
         if my_row is not None:
             liked_by_me = True
             my_reaction = my_row
+    # Phase 1.5.H — single-row bookmarked_by_me check. Lazy import to avoid
+    # a posts ↔ bookmarks cycle at module load.
+    bookmarked_by_me = False
+    if viewer_id is not None:
+        from app.modules.bookmarks import repository as bookmarks_repository
+
+        bookmarked_by_me = await bookmarks_repository.exists(
+            db, viewer_id, post.id
+        )
     # ensure author is loaded
     if post.author is None:  # pragma: no cover (joinedload usually covers it)
         await db.refresh(post, ["author"])
@@ -275,4 +295,5 @@ async def hydrate_one(
         "liked_by_me": liked_by_me,
         "reactions_summary": reactions_summary,
         "my_reaction": my_reaction,
+        "bookmarked_by_me": bookmarked_by_me,
     }

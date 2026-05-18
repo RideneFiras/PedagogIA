@@ -82,6 +82,11 @@ export type Post = {
   // reaction. Optional / nullable so legacy responses still typecheck.
   reactions_summary?: Record<string, number>;
   my_reaction?: ReactionKind | null;
+  // Phase 1.5.H — bookmarks. True when the viewer has saved this post to
+  // their "Mes ressources" tab. Optional / defaulted to false in the UI so
+  // legacy responses (no bookmarks hydration) still typecheck and read as
+  // "not bookmarked".
+  bookmarked_by_me?: boolean;
   attachments: PostAttachment[];
   is_draft: boolean;
   published_at: string | null;
@@ -171,3 +176,8 @@ export type Conversation = {
 };
 
 export type UnreadMessagesCount = { count: number };
+
+// Phase 1.5.H — POST `/posts/{id}/bookmark` response shape. Single boolean —
+// `true` after insert, `false` after delete. Counts are intentionally absent
+// (bookmarks are private; no public "X saved this" surface in v1).
+export type BookmarkToggleResponse = { bookmarked: boolean };

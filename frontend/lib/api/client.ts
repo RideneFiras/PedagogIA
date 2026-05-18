@@ -5,9 +5,11 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 
 import { ApiError } from "@/lib/api/errors";
 import type {
+  BookmarkToggleResponse,
   Conversation,
   Message,
   Page,
+  Post,
   UnreadMessagesCount,
 } from "@/types/api";
 
@@ -128,6 +130,31 @@ export function sendMessage(
     body: { body },
     auth: true,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Bookmarks (Phase 1.5.H) — typed helpers around the generic `api()`.
+// Bookmarks are auth-only: anon callers should never reach these helpers
+// (the UI gates bookmark interactions on viewer identity), but `auth: true`
+// keeps the wire layer honest if they ever do.
+// ---------------------------------------------------------------------------
+
+export function toggleBookmark(
+  postId: string,
+): Promise<BookmarkToggleResponse> {
+  return api<BookmarkToggleResponse>(`/posts/${postId}/bookmark`, {
+    method: "POST",
+    auth: true,
+  });
+}
+
+export function listBookmarks(
+  { limit = 20, offset = 0 }: { limit?: number; offset?: number } = {},
+): Promise<Page<Post>> {
+  return api<Page<Post>>(
+    `/me/bookmarks?limit=${limit}&offset=${offset}`,
+    { auth: true },
+  );
 }
 
 function safeJson(s: string): unknown {

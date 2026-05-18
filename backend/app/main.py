@@ -5,6 +5,10 @@ from slowapi.errors import RateLimitExceeded
 
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
+from app.modules.bookmarks.router import (
+    me_router as bookmarks_me_router,
+    router as bookmarks_router,
+)
 from app.modules.comments.router import router as comments_router
 from app.modules.follows.router import router as follows_router
 from app.modules.likes.router import (
@@ -28,6 +32,7 @@ from app.modules.reference.router import router as reference_router
 # relationships resolve at first instantiation; importing all of them upfront
 # is the safest pattern.
 # ----------------------------------------------------------------------------
+from app.modules.bookmarks.models import Bookmark  # noqa: F401
 from app.modules.comments.models import Comment  # noqa: F401
 from app.modules.follows.models import Follow  # noqa: F401
 from app.modules.likes.models import Like  # noqa: F401
@@ -103,6 +108,8 @@ app.include_router(likes_router)
 app.include_router(likes_reactors_router)
 app.include_router(comments_router)
 app.include_router(follows_router)
+app.include_router(bookmarks_router)
+app.include_router(bookmarks_me_router)
 app.include_router(notifications_router)
 app.include_router(messages_me_router)
 app.include_router(messages_router)

@@ -43,6 +43,7 @@ def _to_out(row: dict) -> PostOut:
         # `hydrate_one`; default to empty / null in that case.
         reactions_summary=row.get("reactions_summary", {}),
         my_reaction=row.get("my_reaction"),
+        bookmarked_by_me=row.get("bookmarked_by_me", False),
         attachments=attachments,
     )
 
@@ -196,6 +197,9 @@ async def list_my_drafts(
                 # keep the wire shape uniform across feed / drafts / detail.
                 reactions_summary={},
                 my_reaction=None,
+                # Drafts can't be bookmarked (RLS hides them on insert), so
+                # always False here. Explicit for wire-shape uniformity.
+                bookmarked_by_me=False,
                 attachments=attachments,
             )
         )
