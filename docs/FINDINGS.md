@@ -32,7 +32,7 @@ No improvement is too small to log. Roadmap prioritisation happens after the wal
 
 ## 1. Landing page (desktop, 1280 × 800)
 
-Screenshots: `01-landing-desktop-above-fold.png`, `03-landing-desktop-full-after-scroll.png`, `04-landing-desktop-ai-cards.png`
+Screenshots: `screenshots/01-landing-desktop-above-fold.png`, `screenshots/03-landing-desktop-full-after-scroll.png`, `screenshots/04-landing-desktop-ai-cards.png`
 
 ### What's there
 - Header: logo + nav (Fonctionnalités · Technologie IA · Tarifs · Pour les écoles) + "Se connecter" CTA.
@@ -75,7 +75,7 @@ Screenshots: `01-landing-desktop-above-fold.png`, `03-landing-desktop-full-after
 
 ## 2. Landing page (mobile 390 px)
 
-Screenshots: `06-landing-mobile-fullbody.jpeg`, `07-landing-mobile-menu-open.jpeg`
+Screenshots: `screenshots/06-landing-mobile-fullbody.jpeg`, `screenshots/07-landing-mobile-menu-open.jpeg`
 
 ### What's there
 - Header collapses to **logo + "Se connecter" pill + hamburger** ("Ouvrir le menu" — a11y label is good).
@@ -114,7 +114,7 @@ Screenshots: `06-landing-mobile-fullbody.jpeg`, `07-landing-mobile-menu-open.jpe
 
 ### Onboarding observations
 
-Screenshots: `08-onboarding-desktop.jpeg`, `09-onboarding-empty-validation.jpeg`
+Screenshots: `screenshots/08-onboarding-desktop.jpeg`, `screenshots/09-onboarding-empty-validation.jpeg`
 
 **What's there:** Logo (small, top), "Bienvenue sur Pedagog'IA" pill, big title "Présente-toi en 30 secondes.", helper paragraph, 4 fields (Ton nom complet*, Ton école, Ton gouvernorat, Tes matières*), "Continuer" button.
 
@@ -148,7 +148,7 @@ Screenshots: `08-onboarding-desktop.jpeg`, `09-onboarding-empty-validation.jpeg`
 
 ## 4. Authenticated app — feed (`/app`)
 
-Screenshots: `11-feed-empty-desktop.jpeg`, `12-feed-empty-full.jpeg`
+Screenshots: `screenshots/11-feed-empty-desktop.jpeg`, `screenshots/12-feed-empty-full.jpeg`
 
 **Owner verdict 2026-05-15:** *"I don't like the Fil page."* — Agreed. The current state reads as a settings panel, not a Facebook-like social feed. This page is the single most important screen in Phase 1 and it currently fails the audience test.
 
@@ -204,7 +204,7 @@ Screenshots: `11-feed-empty-desktop.jpeg`, `12-feed-empty-full.jpeg`
 
 ### Composer (expanded) findings
 
-Screenshots: `13-feed-composer-focused.jpeg`, `14-composer-filled.jpeg`, `15-feed-with-post.jpeg`, `16-feed-after-publish.jpeg`
+Screenshots: `screenshots/13-feed-composer-focused.jpeg`, `screenshots/14-composer-filled.jpeg`, `screenshots/15-feed-with-post.jpeg`, `screenshots/16-feed-after-publish.jpeg`
 
 - 🔴 `[feed][composer][interaction]` **Composer expands inline rather than opening a modal or focused state.** Familiar Facebook pattern: click composer → modal with full attention. Inline expansion is fine technically but: (a) the expanded composer is half-hidden between the still-present filter card and the search field, (b) the page becomes noisy, (c) the user doesn't get a "focused" feel.
 - 🔴 `[feed][composer][interaction]` **5 native `<select>`s in the full flow** (2 in composer Matière/Niveau optionnel + 3 in filters). All native, all OS-styled, all clashing with the dark theme. Cross-cutting custom dropdown component needed.
@@ -219,7 +219,7 @@ Screenshots: `13-feed-composer-focused.jpeg`, `14-composer-filled.jpeg`, `15-fee
 
 ### Post card findings (own post, just published)
 
-Screenshot: `16-feed-after-publish.jpeg`
+Screenshot: `screenshots/16-feed-after-publish.jpeg`
 
 - ✅ Card has avatar + name + school + relative time ("à l'instant") — good identity cluster.
 - ✅ Actions row: like / comment / share — matches Facebook idiom.
@@ -271,7 +271,7 @@ Screenshots: `17-post-detail-500.jpeg` (failed — page renders Next.js dev over
 
 ## 6. Authenticated app — profile (own + edit + public)
 
-Screenshots: `18-profile-own.jpeg`, `19-profile-edit.jpeg`, `20-profile-public.jpeg`
+Screenshots: `screenshots/18-profile-own.jpeg`, `screenshots/19-profile-edit.jpeg`, `screenshots/20-profile-public.jpeg`
 
 ### Own profile (`/app/profile`)
 
@@ -324,7 +324,7 @@ Verified the page renders for own ID (correctly auto-detects and shows the edit 
 
 ## 7. Authenticated app — mobile (390 × 844)
 
-Screenshots: `21-feed-mobile.jpeg`
+Screenshots: `screenshots/21-feed-mobile.jpeg`
 
 ### Feed
 - 🔴 `[mobile][feed]` **Header overlap.** Hamburger (☰) + logo + "FT" avatar pill sit at the top, but they overlap the "Bonjour Fatma 👋" line visually — the avatar pill drifts on top of the greeting because of insufficient top padding on the main content area.

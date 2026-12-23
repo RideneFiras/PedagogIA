@@ -4,7 +4,7 @@ A social platform for Tunisian teachers, with an AI assistant that drafts lesson
 
 Teachers already share material on Facebook, so the app is built to feel familiar: one chronological feed, large touch targets, a French interface and a phone-first layout.
 
-![The feed, with a shared lesson sheet](eyeball-08-new-logo.jpeg)
+![The feed, with a shared lesson sheet](docs/screenshots/eyeball-08-new-logo.jpeg)
 
 ## What it does
 
@@ -15,7 +15,7 @@ Teachers already share material on Facebook, so the app is built to feel familia
 
 | Home page | A shared lesson |
 | --- | --- |
-| ![Home page](01-landing-desktop-above-fold.png) | ![A lesson post with its discussion](eyeball-10-post-detail.jpeg) |
+| ![Home page](docs/screenshots/01-landing-desktop-above-fold.png) | ![A lesson post with its discussion](docs/screenshots/eyeball-10-post-detail.jpeg) |
 
 ## Stack
 
